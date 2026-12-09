@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Пісок і вода</title>
+<meta name="claude:search" content="Фізична пісочниця з піксельними частинками: температура і теплопровідність, плавлення й кипіння, тиск повітря і вибухові хвилі, імпульс, електрика й обвали будівель. Понад тридцять матеріалів від піску, води й лави до металу, цегли, термиту, нітрогліцерину, рідкого азоту і C4, плюс пістолет, мегабомба й готові досліди: колба під тиском, підрив будівлі, гаусс-гармата, термит, електроліз. Малюєш пальцем або мишею. Жанр falling sand, powder toy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: нічна лабораторія-іграшка, спокійна, але з вибухами
+   IDEA: скляний тераріум з термометром і манометром
+   PICTURE: світ частинок на весь екран, розпечене світиться, режими тепловізора й тиску
+   COLOUR and TYPE: нічне небо #0b1020, пісок #e9c27b, вода #3d8ee8, акцент лава #ff6a1f; Rubik
+   LAYOUT: сцена на весь екран, знизу скляна панель: вкладки, матеріали, інструменти */
+:root{color-scheme:dark;--bg:#0b1020;--ink:#eef1fb;--mute:#97a0c3;--glass:rgba(20,25,48,.88);--line:rgba(255,255,255,.09);--acc:#ff8a3a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 Rubik,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh;user-select:none;-webkit-user-select:none}
+.stage{position:relative;flex:1;overflow:hidden;touch-action:none;cursor:none;
+ background:radial-gradient(1.5px 1.5px at 12% 18%,#fff8 50%,transparent),radial-gradient(1px 1px at 33% 9%,#fff6 50%,transparent),radial-gradient(1.5px 1.5px at 71% 14%,#fff7 50%,transparent),radial-gradient(1px 1px at 86% 31%,#fff5 50%,transparent),radial-gradient(1px 1px at 52% 26%,#fff5 50%,transparent),radial-gradient(1px 1px at 22% 37%,#fff4 50%,transparent),radial-gradient(1px 1px at 63% 6%,#fff5 50%,transparent),radial-gradient(1.5px 1.5px at 93% 8%,#fff6 50%,transparent),radial-gradient(120% 70% at 70% 0%,#26305c 0%,transparent 60%),linear-gradient(#0b1020,#151b38 70%,#1c2246)}
+.stage canvas{position:absolute;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges}
+#glow{filter:blur(9px) saturate(1.3);mix-blend-mode:screen;opacity:.95;pointer-events:none}
+.vig{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px rgba(0,0,10,.55)}
+.flash{position:absolute;inset:0;background:#fff6e0;opacity:0;pointer-events:none}
+.top{position:absolute;left:14px;right:14px;top:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;pointer-events:none}
+.insp{font-weight:500;font-size:14px;background:rgba(11,16,32,.55);padding:4px 10px;border-radius:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tip{color:var(--mute);font-size:14px;text-align:right;transition:opacity .6s;max-width:440px}
+.hint{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;color:#dfe5ff;font-size:17px;pointer-events:none;transition:opacity .8s;text-shadow:0 2px 14px #000a;width:min(90%,360px);text-wrap:balance}
+.hint small{display:block;color:var(--mute);font-size:14px;margin-top:4px}
+.ring{position:absolute;left:0;top:0;border:1.5px solid rgba(255,255,255,.55);border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);display:none}
+@media (pointer:fine){.ring.on{display:block}}
+#aim{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.bar{background:var(--glass);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:4px;backdrop-filter:blur(12px)}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.tabs::-webkit-scrollbar,.mats::-webkit-scrollbar{display:none}
+.tab{flex:none;height:30px;padding:0 12px;border:0;border-radius:15px;background:transparent;color:var(--mute);font:500 13px Rubik,system-ui,sans-serif;cursor:pointer}
+.tab[aria-selected=true]{background:rgba(255,255,255,.12);color:var(--ink)}
+.mats{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;max-width:100%;padding:0 4px}
+.mat{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:62px;padding:6px 0 5px;border:0;border-radius:14px;background:transparent;color:var(--mute);font:500 12px Rubik,system-ui,sans-serif;cursor:pointer;transition:background .15s,color .15s,transform .12s;white-space:nowrap}
+.mat:active{transform:scale(.94)}
+.mat[aria-pressed=true]{background:rgba(255,255,255,.09);color:var(--ink)}
+.mat[aria-pressed=true] .sw{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px #fff}
+.sw{width:28px;height:28px;border-radius:50%;transition:box-shadow .15s;display:grid;place-items:center;color:#fff}
+.tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.tb{height:38px;min-width:40px;padding:0 12px;border:0;border-radius:12px;background:rgba(255,255,255,.06);color:var(--ink);font:500 13px Rubik,system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.tb:hover{background:rgba(255,255,255,.11)}
+.tb:active{transform:scale(.95)}
+.tb.lab{background:linear-gradient(135deg,#ff8a3a,#e2431f);color:#fff}
+.sz{width:40px;padding:0}
+.sz i{display:block;border-radius:50%;background:var(--mute)}
+.sz[aria-pressed=true]{background:rgba(255,255,255,.14)}
+.sz[aria-pressed=true] i{background:#fff}
+.sep{width:1px;height:24px;background:var(--line);margin:0 2px}
+#spd{width:48px;font-variant-numeric:tabular-nums}
+button:focus-visible{outline:2px solid #8fb4ff;outline-offset:2px}
+.modal{position:fixed;inset:0;background:rgba(5,8,18,.72);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+.modal.on{display:flex}
+.panel{background:#141a33;border:1px solid var(--line);border-radius:20px;padding:20px;width:min(860px,100%);max-height:100%;overflow:auto}
+.panel h2{margin:0 0 4px;font-size:22px;font-weight:600}
+.panel p.sub{margin:0 0 16px;color:var(--mute);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:10px}
+.card{text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:14px;padding:12px 14px;color:var(--ink);cursor:pointer;font:inherit;display:flex;gap:12px;align-items:flex-start}
+.card:hover{background:rgba(255,255,255,.09)}
+.card b{display:block;font-weight:600;font-size:15px;margin-bottom:2px}
+.card span{color:var(--mute);font-size:13px;line-height:1.35}
+.card i{flex:none;width:14px;height:14px;border-radius:50%;margin-top:4px}
+.x{float:right;background:none;border:0;color:var(--mute);font-size:26px;line-height:1;cursor:pointer;width:44px;height:44px;margin:-10px -10px 0 0}
+@media (max-width:600px){.mat{width:52px;font-size:11px}.sw{width:25px;height:25px}.tb{height:36px;padding:0 8px;min-width:34px}.tools{gap:4px}.sep{display:none}.tip{display:none}.sz{width:30px}#spd{width:38px}.tab{padding:0 10px;font-size:12px}}
+@media (prefers-reduced-motion:reduce){.hint,.tip{transition:none}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+ <canvas id="c"></canvas><canvas id="glow"></canvas>
+ <div class="vig"></div><div class="flash" id="flash"></div>
+ <svg id="aim"><line id="aimL" stroke="#ffd36a" stroke-width="2" stroke-dasharray="6 5" stroke-linecap="round" opacity="0"/></svg>
+ <div class="top"><div class="insp" id="insp">Пісок і вода</div><div class="tip" id="tip"></div></div>
+ <div class="hint" id="hint">Малюй пальцем або мишею<small>Готові досліди — кнопка «Досліди» внизу</small></div>
+ <div class="ring" id="ring"></div>
+</div>
+<div class="bar">
+ <div class="tabs" id="tabs" role="tablist"></div>
+ <div class="mats" id="mats"></div>
+ <div class="tools">
+  <button class="tb sz" data-s="2" aria-label="Малий пензель" aria-pressed="false"><i style="width:6px;height:6px"></i></button>
+  <button class="tb sz" data-s="5" aria-label="Середній пензель" aria-pressed="true"><i style="width:11px;height:11px"></i></button>
+  <button class="tb sz" data-s="9" aria-label="Великий пензель" aria-pressed="false"><i style="width:17px;height:17px"></i></button>
+  <span class="sep"></span>
+  <button class="tb" id="pause" aria-label="Пауза"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" id="pi"><rect x="2" y="1" width="3.5" height="12" rx="1"/><rect x="8.5" y="1" width="3.5" height="12" rx="1"/></svg></button>
+  <button class="tb" id="spd" aria-label="Швидкість">1×</button>
+  <button class="tb" id="view" title="Режим перегляду">Норма</button>
+  <button class="tb lab" id="labs">Досліди</button>
+  <button class="tb" id="clear" aria-label="Очистити" title="Очистити"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.8 9.5h6.4L12 4M6.8 7v4M9.2 7v4"/></svg></button>
+ </div>
+</div>
+<div class="modal" id="modal"><div class="panel"><button class="x" id="mx" aria-label="Закрити">×</button><h2>Досліди</h2><p class="sub">Готові сцени. Деякі запускаються самі через секунду.</p><div class="grid" id="presets"></div></div></div>
+<script>
+{
+// ---------- матеріали ----------
+const E=0,SAND=1,WATER=2,STONE=3,LAVA=4,FIRE=5,PLANT=6,STEAM=7,SMOKE=8,BASALT=9,WSAND=10,SALT=11,SALTW=12,SNOW=13,ICE=14,OIL=15,ACID=16,WOOD=17,GLASS=18,GUNP=19,GAS=20,SEED=21,FLOWER=22,SPOUT=23,VOID=24,METAL=25,MMETAL=26,MGLASS=27,BGLASS=28,BRICK=29,RUBBLE=30,THERM=31,SLAG=32,NITRO=33,LN2=34,N2=35,C4=36,HEATER=37,COOLER=38,BATT=39,COIL=40,FUSE=41,SLUG=42,BOMB=43,ASH=44,NT=45;
+const ERASE=99,GUN=100,MEGA=101,HOT=102,COLD=103,PUSH=104;
+const PW=1,LQ=2,GS=3,SD=4,BR=5,PR=6;
+const NAME=[],KIND=new Uint8Array(NT),DENS=new Float32Array(NT),COND=new Float32Array(NT),HCAP=new Float32Array(NT),T0=new Float32Array(NT),STR=new Float32Array(NT),IGN=new Float32Array(NT);
+const m=(t,n,k,d,c,h,t0,s,ig)=>{NAME[t]=n;KIND[t]=k;DENS[t]=d;COND[t]=c;HCAP[t]=h;T0[t]=t0;STR[t]=s;IGN[t]=ig};
+m(E,'Повітря',0,0,.03,1,20,0,0);
+m(SAND,'Пісок',PW,6,.1,2,20,0,0);m(WSAND,'Мокрий пісок',PW,6,.15,3,20,0,0);m(SALT,'Сіль',PW,5,.1,2,20,0,0);
+m(SNOW,'Сніг',PW,4,.05,2,-5,0,0);m(GUNP,'Порох',PW,5,.1,1.5,20,0,200);m(SEED,'Насіння',PW,5,.05,1.5,20,0,250);
+m(BGLASS,'Бите скло',PW,6,.06,2,20,0,0);m(RUBBLE,'Уламки',PW,7,.08,3,20,0,0);m(THERM,'Термит',PW,6,.15,2,20,0,600);m(ASH,'Попіл',PW,2.5,.05,1,20,0,0);
+m(WATER,'Вода',LQ,3,.2,6,20,0,0);m(SALTW,'Солона вода',LQ,4,.2,6,20,0,0);m(OIL,'Олія',LQ,2,.08,3,20,0,260);
+m(ACID,'Кислота',LQ,3,.15,5,20,0,0);m(LAVA,'Лава',LQ,5,.2,3,1350,0,0);m(MMETAL,'Рідкий метал',LQ,8,.4,2.5,1700,0,0);
+m(MGLASS,'Рідке скло',LQ,5,.06,2,1400,0,0);m(SLAG,'Шлак термиту',LQ,6,.3,3,2800,0,0);m(NITRO,'Нітрогліцерин',LQ,3,.1,2,20,5,160);m(LN2,'Рідкий азот',LQ,2,.05,6,-196,0,0);
+m(FIRE,'Вогонь',GS,0,.3,1,1000,0,0);m(STEAM,'Пара',GS,0,.05,4,110,0,0);m(SMOKE,'Дим',GS,0,.03,1,60,0,0);m(GAS,'Газ',GS,0,.1,1,20,0,450);m(N2,'Азот',GS,0,.05,1,-190,0,0);
+m(STONE,'Камінь',SD,9,.08,3,20,35,0);m(BASALT,'Базальт',SD,9,.08,3,20,30,0);m(PLANT,'Рослина',SD,9,.05,3,20,5,220);m(FLOWER,'Квітка',SD,9,.05,2,20,5,220);
+m(ICE,'Лід',SD,9,.2,4,-20,10,0);m(WOOD,'Дерево',SD,9,.04,2,20,18,300);m(GLASS,'Скло',SD,9,.12,2,20,5,0);m(SPOUT,'Кран',SD,9,.1,3,20,0,0);
+m(VOID,'Чорна діра',SD,9,0,1,20,0,0);m(METAL,'Метал',SD,9,.4,2.5,20,80,0);m(C4,'C4',SD,9,.15,2,20,20,300);m(HEATER,'Пальник',SD,9,.3,3,1100,0,0);
+m(COOLER,'Холодильник',SD,9,.3,3,-150,0,0);m(BATT,'Батарея',SD,9,.1,3,20,40,0);m(COIL,'Котушка',SD,9,.3,2.5,20,40,0);m(FUSE,'Бікфордів шнур',SD,9,.25,1,20,8,220);
+m(BRICK,'Цегла',BR,9,.05,3,20,14,0);
+m(SLUG,'Куля',PR,9,.2,2,20,0,0);m(BOMB,'Бомба',PR,9,.1,2,20,0,0);
+const STATIC=new Uint8Array(NT);for(const t of [STONE,BASALT,WOOD,GLASS,FLOWER,METAL,BATT,C4,FUSE,ICE])STATIC[t]=1;
+const ANCH=new Uint8Array(NT);for(let t=0;t<NT;t++)if(KIND[t]===SD&&t!==PLANT&&t!==FLOWER&&t!==FUSE&&t!==VOID)ANCH[t]=1;
+const ECOND=new Uint8Array(NT);for(const t of [METAL,MMETAL,COIL,BATT,WATER,SALTW,C4])ECOND[t]=1;
+const EXR=new Uint8Array(NT),EXP=new Float32Array(NT);EXR[GUNP]=3;EXP[GUNP]=9;EXR[NITRO]=7;EXP[NITRO]=40;EXR[C4]=6;EXP[C4]=30;EXR[BOMB]=24;EXP[BOMB]=160;
+const BRK=new Uint8Array(NT);BRK[GLASS]=BGLASS;BRK[BRICK]=RUBBLE;BRK[STONE]=RUBBLE;BRK[BASALT]=RUBBLE;BRK[WOOD]=ASH;BRK[ICE]=SNOW;BRK[METAL]=RUBBLE;BRK[COIL]=RUBBLE;BRK[BATT]=RUBBLE;BRK[FUSE]=ASH;
+const CPL=new Float32Array(NT);for(let t=0;t<NT;t++)CPL[t]=KIND[t]===GS?1.2:KIND[t]===PW?.35:KIND[t]===LQ?.18:0;CPL[ASH]=.8;CPL[SNOW]=.7;
+
+const TOOLS=[
+ ['Сипучі',[[SAND,'radial-gradient(circle at 35% 30%,#f6dca4,#dcb062 60%,#b98d45)',.45],[SALT,'radial-gradient(circle at 35% 30%,#fff,#e3e8ee 60%,#b9c2cc)',.4],[SNOW,'radial-gradient(circle at 35% 30%,#fff,#e4eefc 55%,#a9bfdc)',.35],[GUNP,'radial-gradient(circle at 35% 30%,#7a7882,#3b3b42 60%,#1e1e24)',.5],[THERM,'radial-gradient(circle at 35% 30%,#d0907a,#8a5a5a 60%,#4a2e2e)',.5],[SEED,'radial-gradient(circle at 35% 30%,#c9a36a,#8a6a3a 55%,#4f3a1e)',.07]]],
+ ['Рідини',[[WATER,'radial-gradient(circle at 35% 30%,#a6dcff,#3d8ee8 55%,#1d4fa8)',.65],[OIL,'radial-gradient(circle at 35% 30%,#e0a85c,#8a5a2b 55%,#3d2410)',.6],[ACID,'radial-gradient(circle at 35% 30%,#d8ffa0,#7ee04a 50%,#2f8f2a)',.6],[LAVA,'radial-gradient(circle at 40% 35%,#ffd36a,#ff6a1f 55%,#b8300f)',.75],[NITRO,'radial-gradient(circle at 35% 30%,#fffbd0,#e8dc7a 55%,#a89a3a)',.6],[LN2,'radial-gradient(circle at 35% 30%,#ffffff,#cfeaff 50%,#7ab8e0)',.6]]],
+ ['Тверді',[[STONE,'radial-gradient(circle at 35% 30%,#9a9fab,#666a76 60%,#474a54)',1],[BRICK,'linear-gradient(#b45f42 0 40%,#6e3a2a 40% 50%,#a8553a 50% 90%,#6e3a2a 90%)',1],[METAL,'linear-gradient(135deg,#dfe5ec,#8b949e 50%,#c7ced6 60%,#6a727c)',1],[WOOD,'repeating-linear-gradient(90deg,#8a5a34 0 4px,#6b4327 4px 7px)',1],[GLASS,'linear-gradient(135deg,#e8f8ff 20%,#9fcfe8 45%,#e8f8ff 55%,#7fb3d0)',1],[ICE,'radial-gradient(circle at 35% 30%,#f0faff,#a8dcff 55%,#5aa6dc)',1],[PLANT,'radial-gradient(circle at 35% 30%,#8fe08a,#3fa34d 60%,#24702f)',1]]],
+ ['Енергія',[[FIRE,'radial-gradient(circle at 50% 65%,#fff1a8,#ffb03a 45%,#e2431f)',.5],[GAS,'radial-gradient(circle at 40% 35%,#eaffc8,#b6ff7a 50%,#5e9a3a)',.4],[HEATER,'repeating-linear-gradient(90deg,#ffb04a 0 3px,#c8381a 3px 6px)',1],[COOLER,'repeating-linear-gradient(90deg,#bfefff 0 3px,#3a9fd8 3px 6px)',1],[BATT,'linear-gradient(90deg,#e8c33a 0 30%,#30343d 30%)',1],[COIL,'repeating-linear-gradient(0deg,#e09050 0 3px,#8a4a1a 3px 5px)',1],[C4,'radial-gradient(circle at 35% 30%,#fffaf0,#e0d6ba 55%,#a89c7c)',1],[FUSE,'repeating-linear-gradient(45deg,#7a5632 0 3px,#4a321a 3px 6px)',1]]],
+ ['Інструменти',[[GUN,'radial-gradient(circle,#fff 0 18%,#ffd36a 20% 34%,#3a3f4a 36%)',1,'Пістолет'],[MEGA,'radial-gradient(circle at 40% 35%,#6a707c,#2a2e36 60%,#ff4d1a 62% 70%,#2a2e36 72%)',1,'Мегабомба'],[HOT,'radial-gradient(circle,#fff0a8,#ff6a1f 60%,#8a1a0a)',1,'Нагріти'],[COLD,'radial-gradient(circle,#ffffff,#7fc8ff 60%,#1d4fa8)',1,'Охолодити'],[PUSH,'radial-gradient(circle,transparent 0 30%,#cfe0ff 32% 40%,transparent 42% 58%,#cfe0ff 60% 66%,#2a3156 68%)',1,'Тиск'],[SPOUT,'radial-gradient(circle at 50% 70%,#8fd0ff 0 30%,#6f8aa8 32% 60%,#3c5068)',1],[VOID,'radial-gradient(circle,#000 0 35%,#3b1d78 55%,#8a4dff 75%,#2a1450)',1],[ERASE,'repeating-linear-gradient(45deg,#2a3156 0 4px,#3a4370 4px 8px)',1,'Гумка']]]];
+const SHORT={[THERM]:'Термит',[NITRO]:'Нітро',[LN2]:'Азот',[HEATER]:'Пальник',[COOLER]:'Холод',[FUSE]:'Шнур',[VOID]:'Діра',[SPOUT]:'Кран'};
+const PROB={};for(const[,list]of TOOLS)for(const[t,,p]of list)PROB[t]=p;
+const TIPS=['Нагрій скляну колбу з водою — пара підніме тиск, і колба лусне','Термит пропалює навіть метал','Рідкий азот миттю заморожує воду','Режим «Тепло» показує температуру, як тепловізор','Батарея + метал = струм. Струм у солоній воді дає газ','Котушка під струмом розганяє кулю','C4 під струмом вибухає','Цегла без опори падає й розбивається','Тягни пістолетом, щоб вистрілити','Лава у воді застигає базальтом','Нітрогліцерин вибухає від удару','Інструмент «Тиск» здуває все навколо'];
+
+// ---------- кольори ----------
+const pk=(r,g,b,a)=>((a<<24)|(b<<16)|(g<<8)|r)>>>0;
+const hx=h=>{const n=parseInt(h.slice(1),16);return[n>>16,(n>>8)&255,n&255]};
+const rgb=(h,a=255)=>{const[r,g,b]=hx(h);return pk(r,g,b,a)};
+const mixc=(c1,c2,k)=>{const f=s=>Math.round(((c1>>>s)&255)*(1-k)+((c2>>>s)&255)*k);return pk(f(0),f(8),f(16),f(24))};
+const mixh=(h1,h2,k,a)=>{const p=hx(h1),q=hx(h2),f=s=>Math.round(p[s]*(1-k)+q[s]*k);return pk(f(0),f(1),f(2),a)};
+const shade=(c,mu,add)=>{const f=v=>Math.max(0,Math.min(255,Math.round(v*mu+add)));return pk(f(c&255),f((c>>8)&255),f((c>>16)&255),c>>>24)};
+const grad=(stops,n,lo,hi,a=255)=>{const out=new Uint32Array(n);for(let k=0;k<n;k++){const v=lo+(hi-lo)*k/(n-1);let s=0;while(s<stops.length-2&&v>stops[s+1][0])s++;const[a0,c0]=stops[s],[a1,c1]=stops[s+1];out[k]=mixh(c0,c1,Math.max(0,Math.min(1,(v-a0)/(a1-a0))),a)}return out};
+const PAL=[];const pal=(t,l,a=255)=>{PAL[t]=l.map(h=>rgb(h,a))};
+pal(SAND,['#e9c27b','#e2b86c','#f1d08f','#d9ab5e','#edc885','#dcb266','#f4d699','#cfa155']);
+pal(WSAND,['#b48a4e','#a97f45','#bf955a','#9f773f','#b08549']);pal(SALT,['#f4f4f2','#e8ebee','#ffffff','#dfe3e8','#eef0f3']);
+pal(SNOW,['#f4f8ff','#e9f1fc','#ffffff','#dde8f7','#eef4ff']);pal(GUNP,['#3b3b42','#4a4a52','#2e2e34','#56545c','#403f47']);
+pal(SEED,['#8a6a3a','#a07c44','#7a5a30','#b08a50']);pal(STONE,['#6b6f7a','#5f636e','#777b86','#656974','#70747f','#595d68']);
+pal(BASALT,['#2b2538','#352d45','#241f30','#3d3350','#2f2a3d']);pal(PLANT,['#3fa34d','#4bb25a','#35913f','#58be5f','#2e8538','#62c56a']);
+pal(WOOD,['#7a4e2d','#6b4327','#875936','#5e3a22','#8f6039']);pal(ICE,['#bfe6ff','#a8dcff','#d4efff','#b3e0fa','#c8ebff'],215);
+pal(GLASS,['#cfefff','#bfe8ff','#e2f6ff','#d6f0fb'],115);pal(BGLASS,['#d8f2ff','#bfe8ff','#eaf8ff','#a8d8f0'],170);
+pal(SPOUT,['#6f8aa8','#5c7896','#809bb8','#66829f']);pal(VOID,['#120a1f','#1b0f2e','#0d0716','#211238']);
+pal(LAVA,['#ff4d1a','#ff6a1f','#ff8c26','#ffb238','#ff7a22','#e63b17']);
+pal(METAL,['#9aa3ad','#8b949e','#a7b0ba','#7f8892','#959ea8']);pal(BRICK,['#a8553a','#b45f42','#9a4c33','#bb6a4b','#a35a3f']);
+pal(RUBBLE,['#8a6a5a','#7a6e66','#9a7a62','#6a605a','#85705f']);pal(THERM,['#8a5a5a','#a0645a','#7a4e4e','#b07a6a']);
+pal(C4,['#e8e0c8','#ddd4b8','#f0e8d2','#d4cbb0']);pal(BATT,['#30343d','#2a2e36']);pal(COIL,['#d0803a','#b86a2a','#e09050','#c27434']);
+pal(FUSE,['#6a4a2a','#5a3e22','#7a5632']);pal(ASH,['#5a5a5e','#6a6a6e','#4e4e52','#78787c']);pal(COOLER,['#7fd8ff','#5ac0f0']);
+const MORTAR=rgb('#6e3a2a'),BATTY=rgb('#e8c33a'),HEATA=rgb('#ffb04a'),HEATB=rgb('#c8381a'),SLUGC=rgb('#e8ecf0'),BOMBC=rgb('#2a2e36'),BOMBL=rgb('#ff3a1a');
+const FPAL=[['#ff7eb6','#ff9cc8'],['#a98bff','#c0a8ff'],['#f2f2ff','#ffffff'],['#ff5a5f','#ff7a7a'],['#ffb347','#ffc670']].map(g=>g.map(h=>rgb(h)));
+const FCENTER=rgb('#ffd23f');
+const SH=[];
+for(const t of [SAND,WSAND,SALT,SNOW,GUNP,SEED,STONE,BASALT,PLANT,WOOD,ICE,GLASS,BGLASS,SPOUT,VOID,METAL,BRICK,RUBBLE,THERM,C4,COIL,FUSE,ASH,COOLER,BATT]){
+ const p=PAL[t],a=new Uint32Array(32);
+ for(let l=0;l<4;l++)for(let k=0;k<8;k++){const c=p[k%p.length];a[l*8+k]=l===0?shade(c,1.12,16):shade(c,[1,1,.9,.8][l],0)}
+ SH[t]=a;
+}
+const FIREC=['#c8382a','#ff6a2a','#ffa53a','#ffd36a','#fff0a8'].map(h=>rgb(h));
+const LIQ=[];
+const liq=(t,top,deep,s1,s2,a,glow)=>{const l=new Uint32Array(41);for(let d=0;d<=40;d++)l[d]=mixh(top,deep,d/40,a);LIQ[t]={l,s:[rgb(s1,Math.min(255,a+15)),rgb(s2,Math.min(255,a+10))],g:glow?rgb(glow):0}};
+liq(WATER,'#52aaf6','#163f92','#b8e4ff','#9fd6ff',225);liq(SALTW,'#7cc4e0','#1f5d86','#d0f0ff','#b4e4f5',225);
+liq(OIL,'#9a6630','#3a210c','#d9a25a','#c08a48',238);liq(ACID,'#8ef05a','#257a22','#e2ffb0','#c8ff8a',228,'#1b5a10');
+liq(NITRO,'#efe7a0','#a8983a','#fffbd8','#f8f0c0',225);liq(LN2,'#e8f6ff','#9ad0f0','#ffffff','#f0faff',175,'#20384a');
+liq(MMETAL,'#ffd890','#ff6a10','#fff4d0','#ffe8b0',255,'#ff7a20');liq(MGLASS,'#ffc080','#ff6a2a','#ffe2c0','#ffd0a0',210,'#c04010');
+liq(SLAG,'#ffffff','#ffb040','#ffffff','#fff8e0',255,'#ffc060');
+const STEAMC=[],SMOKEC=[],N2C=[];for(let l=0;l<256;l++){STEAMC[l]=rgb('#d8e2f0',Math.min(150,l+40));SMOKEC[l]=rgb('#4a4d5c',Math.min(170,l*3));N2C[l]=rgb('#dff0ff',Math.min(110,l))}
+const GASC=[rgb('#b6ff7a',70),rgb('#a4f06a',60),rgb('#c8ff94',80)];
+const SPARK=rgb('#ffffff'),GVOID=rgb('#5a2bb0'),GSPOUT=rgb('#123a66'),GCOOL=rgb('#1a6a9a'),GPWR=rgb('#3a9aff'),GCOIL=rgb('#9ad8ff');
+const BB=grad([[450,'#3a0800'],[700,'#a01800'],[1000,'#ff5000'],[1400,'#ffa030'],[2000,'#fff0b0'],[3000,'#ffffff']],256,450,3000);
+const HEAT=grad([[-200,'#f0faff'],[-100,'#5a8bff'],[-20,'#1a2a9a'],[20,'#14141e'],[80,'#4a1a6a'],[250,'#b82a4a'],[600,'#ff6a1a'],[1200,'#ffd040'],[3000,'#ffffff']],321,-200,3000);
+
+// ---------- стан ----------
+const stage=document.getElementById('stage'),cv=document.getElementById('c'),gv=document.getElementById('glow');
+const ctx=cv.getContext('2d'),gtx=gv.getContext('2d');
+const $=id=>document.getElementById(id);
+const hint=$('hint'),ring=$('ring'),tipEl=$('tip'),insp=$('insp'),flashEl=$('flash'),aimL=$('aimL');
+let W=0,H=0,N=0,CELL=4,T,V,L,TM,VX,VY,D,PWR,SUP,Q,img,gimg,P,G,dep,prv;
+let AW=0,AH=0,AP,AVX,AVY,ABL;
+let tick=0,paused=false,shake=0,speed=1,view=0,EV=[],flashA=0;
+let tool=SAND,brush=5,down=false,px=-1,py=-1,lx=-1,ly=-1,hinted=true,aimS=null;
+const R=Math.random;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function alloc(w,h){
+ const o={T,V,L,TM,W,H};
+ W=w;H=h;N=W*H;
+ T=new Uint8Array(N);V=new Uint8Array(N);L=new Uint8Array(N);TM=new Float32Array(N).fill(20);VX=new Float32Array(N);VY=new Float32Array(N);
+ D=new Uint8Array(N);PWR=new Uint8Array(N);SUP=new Uint8Array(N);Q=new Int32Array(N);dep=new Uint16Array(W);prv=new Uint8Array(W);
+ AW=(W+1)>>1;AH=(H+1)>>1;const an=AW*AH;AP=new Float32Array(an);AVX=new Float32Array(an);AVY=new Float32Array(an);ABL=new Uint8Array(an);
+ if(o.T){const ox=(W-o.W)>>1,oy=H-o.H;for(let y=0;y<o.H;y++)for(let x=0;x<o.W;x++){const nx=x+ox,ny=y+oy;if(nx<0||ny<0||nx>=W||ny>=H)continue;const a=y*o.W+x,b=ny*W+nx;T[b]=o.T[a];V[b]=o.V[a];L[b]=o.L[a];TM[b]=o.TM[a]}}
+ cv.width=gv.width=W;cv.height=gv.height=H;
+ img=ctx.createImageData(W,H);gimg=gtx.createImageData(W,H);P=new Uint32Array(img.data.buffer);G=new Uint32Array(gimg.data.buffer);
+}
+function fit(){
+ const r=stage.getBoundingClientRect();
+ CELL=Math.max(3,Math.round(Math.sqrt(r.width*r.height/42000)));
+ const w=Math.ceil(r.width/CELL),h=Math.ceil(r.height/CELL);
+ if(w!==W||h!==H)alloc(w,h);
+ for(const c of [cv,gv]){c.style.width=W*CELL+'px';c.style.height=H*CELL+'px'}
+ ring.style.width=ring.style.height=(brush*2+1)*CELL+'px';
+}
+function lifeOf(t){return t===FIRE?20+R()*30|0:KIND[t]===LQ?(R()<.5?1:2):t===STEAM?120+R()*120|0:t===SMOKE?40+R()*50|0:t===N2?100+R()*150|0:0}
+function put(i,t){T[i]=t;V[i]=R()*256|0;L[i]=lifeOf(t);TM[i]=T0[t];VX[i]=VY[i]=0;if(t===FIRE)V[i]&=127;if(t===PLANT)V[i]&=63}
+function setT(i,t){T[i]=t;V[i]=R()*256|0;L[i]=lifeOf(t);if(t===FIRE)V[i]&=127}
+const ac=i=>((((i/W)|0)>>1)*AW)+((i%W)>>1);
+
+// ---------- рух ----------
+const fits=(t,j)=>{const u=T[j];return u===E||(KIND[u]!==SD&&KIND[u]!==BR&&KIND[u]!==PR&&DENS[u]<DENS[t])};
+const wall=j=>{const k=KIND[T[j]];return k===SD||k===BR};
+function swap(a,b){let q=T[a];T[a]=T[b];T[b]=q;q=V[a];V[a]=V[b];V[b]=q;q=L[a];L[a]=L[b];L[b]=q;q=TM[a];TM[a]=TM[b];TM[b]=q;q=VX[a];VX[a]=VX[b];VX[b]=q;q=VY[a];VY[a]=VY[b];VY[b]=q;D[a]=1;D[b]=1}
+const NB=[0,0,0,0];
+function nbrs(i,x,y){NB[0]=y>0?i-W:-1;NB[1]=y<H-1?i+W:-1;NB[2]=x>0?i-1:-1;NB[3]=x<W-1?i+1:-1}
+function rn(i,x,y){const k=R()*4|0;return k===0?(y>0?i-W:-1):k===1?(y<H-1?i+W:-1):k===2?(x>0?i-1:-1):(x<W-1?i+1:-1)}
+function powder(i,x,y,t,slide){
+ if(y>=H-1)return;
+ const b=i+W;
+ if(fits(t,b)){if(KIND[T[b]]===LQ&&R()<.45)return;swap(i,b);return}
+ if(R()>slide)return;
+ const d=R()<.5?-1:1;
+ if(x+d>=0&&x+d<W&&!wall(i+d)&&fits(t,b+d)&&(T[b+d]===E||R()<.3)){swap(i,b+d);return}
+ if(x-d>=0&&x-d<W&&!wall(i-d)&&fits(t,b-d)&&(T[b-d]===E||R()<.3))swap(i,b-d);
+}
+function liquid(i,x,y,t,disp){
+ if(y<H-1){
+  const b=i+W;
+  if(fits(t,b)){swap(i,b);return}
+  const d=R()<.5?-1:1;
+  if(x+d>=0&&x+d<W&&!wall(i+d)&&fits(t,b+d)){swap(i,b+d);return}
+  if(x-d>=0&&x-d<W&&!wall(i-d)&&fits(t,b-d)){swap(i,b-d);return}
+ }
+ let dir=L[i]===2?-1:1;
+ for(let pass=0;pass<2;pass++){
+  let best=-1;
+  for(let s=1;s<=disp;s++){const nx=x+dir*s;if(nx<0||nx>=W)break;const j=i+dir*s;if(fits(t,j))best=j;else break}
+  if(best>=0){L[i]=dir<0?2:1;swap(i,best);return}
+  dir=-dir;L[i]=dir<0?2:1;
+ }
+}
+function gas(i,x,y,upP){
+ if(y===0)return;
+ const u=i-W,d=R()<.5?-1:1;
+ const ok=j=>T[j]===E||(KIND[T[j]]===LQ&&R()<.5);
+ if(R()<upP&&ok(u)){swap(i,u);return}
+ if(x+d>=0&&x+d<W&&R()<upP&&ok(u+d)){swap(i,u+d);return}
+ if(x+d>=0&&x+d<W&&T[i+d]===E&&R()<.6)swap(i,i+d);
+}
+function heavyGas(i,x,y){
+ const d=R()<.5?-1:1;
+ if(y<H-1&&R()<.35&&T[i+W]===E){swap(i,i+W);return}
+ if(x+d>=0&&x+d<W&&T[i+d]===E&&R()<.6){swap(i,i+d);return}
+ if(y>0&&R()<.08&&T[i-W]===E)swap(i,i-W);
+}
+
+// ---------- реакції ----------
+function ignite(i,t){
+ if(EXR[t]){explodeAt(i,t);return}
+ if(t===GAS){setT(i,FIRE);TM[i]=1300;L[i]=10+R()*16|0;AP[ac(i)]+=.35;return}
+ if(t===THERM){setT(i,SLAG);TM[i]=2800;V[i]=150+R()*100|0;return}
+ const ash=t===WOOD||t===PLANT||t===FLOWER||t===SEED;
+ T[i]=FIRE;V[i]=(R()*127|0)|128;TM[i]=Math.max(TM[i],900);
+ L[i]=t===WOOD?150+R()*100|0:t===OIL?40+R()*50|0:t===FUSE?30+R()*15|0:50+R()*60|0;
+ if(ash)V[i]|=64;else V[i]&=~64;
+}
+function explodeAt(i,t){
+ const x=i%W,y=i/W|0;T[i]=E;VX[i]=VY[i]=0;
+ if(t===BOMB){explode(x,y,Math.max(22,Math.round(Math.min(W,H)*.5)),EXP[t]);return}
+ const g=Math.max(2,EXR[t]>>1);let n=1;
+ for(let dy=-g;dy<=g;dy++)for(let dx=-g;dx<=g;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const j=yy*W+xx;if(T[j]===t){T[j]=E;n++}}
+ const k=Math.sqrt(n);explode(x,y,Math.round(EXR[t]*(1+.12*k)),EXP[t]*(1+.1*k));
+}
+function breakCell(j,vx,vy){
+ const u=T[j];
+ if(EXR[u]){explodeAt(j,u);return}
+ const nt=BRK[u];
+ if(!nt){T[j]=E;return}
+ setT(j,nt);VX[j]=vx+(R()-.5)*.6;VY[j]=vy+(R()-.5)*.6;
+}
+function explode(cx,cy,r,pw){
+ const r2=r*2;
+ for(let dy=-r2;dy<=r2;dy++)for(let dx=-r2;dx<=r2;dx++){
+  const q=dx*dx+dy*dy;if(q>r2*r2)continue;
+  const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=W||y>=H)continue;
+  const j=y*W+x,u=T[j],d=Math.sqrt(q)||.5,nx=dx/d,ny=dy/d,k=KIND[u];
+  if(d<=r){
+   const f=1-d/r;
+   if(u===E){if(R()<.3+.5*f){put(j,FIRE);TM[j]=1200+900*f;L[j]=5+R()*14|0}continue}
+   if(u===VOID||u===SPOUT||u===HEATER||u===COOLER)continue;
+   TM[j]+=600*f;
+   if(k===SD||k===BR){if(STR[u]>0&&pw*f>STR[u]*.6){if(f>.45&&R()<.8){if(R()<.4){put(j,FIRE);L[j]=5+R()*12|0}else T[j]=E}else breakCell(j,nx*pw*f*.12,ny*pw*f*.12-.4)}}
+   else if(k!==PR){if(k!==LQ&&R()<.2*f){T[j]=E;continue}VX[j]+=nx*pw*f*.12;VY[j]+=ny*pw*f*.12-.4}
+  }else if(k===PW||k===LQ||k===GS){const f=(2-d/r)*.5;VX[j]+=nx*pw*f*.04;VY[j]+=ny*pw*f*.04}
+ }
+ const c0=((cy>>1)*AW)+(cx>>1);
+ for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const c=c0+a*AW+b;if(c>=0&&c<AP.length)AP[c]+=pw*(a||b?.35:.6)}
+ shake=Math.min(14,shake+pw*.08);
+ if(pw>=60)flashA=Math.min(.85,flashA+.7);
+}
+
+// ---------- польоти ----------
+function ballistic(i,x,y,t){
+ let vx=VX[i],vy=VY[i];const k=KIND[t];
+ if(k===GS)vy-=.03;else vy+=t===SLUG?.035:.12;
+ vx=vx>14?14:vx<-14?-14:vx;vy=vy>14?14:vy<-14?-14:vy;
+ const sp=Math.max(vx<0?-vx:vx,vy<0?-vy:vy);
+ if(sp<.35&&t!==BOMB){VX[i]=VY[i]=0;return false}
+ const n=Math.min(14,Math.ceil(sp));
+ let ci=i,cx=x,cy=y,fx=x+.5,fy=y+.5;
+ const free=j=>{const u=T[j];if(u===E||KIND[u]===GS)return k!==GS||u===E;if(KIND[u]===LQ)return k!==GS&&DENS[u]<DENS[t];return false};
+ for(let s=0;s<n;s++){
+  fx+=vx/n;fy+=vy/n;
+  const nx=Math.floor(fx),ny=Math.floor(fy);
+  if(nx===cx&&ny===cy)continue;
+  if(nx<0||ny<0||nx>=W||ny>=H){
+   if(t===BOMB){explodeAt(ci,BOMB);return true}
+   if(t===SLUG){T[ci]=E;VX[ci]=VY[ci]=0;return true}
+   vx=vy=0;break;
+  }
+  if(nx!==cx&&ny!==cy){
+   const jh=cy*W+nx,jv=ny*W+cx;
+   if(!free(ny*W+nx)){
+    if(free(jh)){swap(ci,jh);ci=jh;cx=nx;vy*=.3;fy=cy+.5;continue}
+    if(free(jv)){swap(ci,jv);ci=jv;cy=ny;vx*=.3;fx=cx+.5;continue}
+   }
+  }
+  const j=ny*W+nx,u=T[j];
+  if(free(j)){if(KIND[u]===LQ){vx*=.85;vy*=.85}swap(ci,j);ci=j;cx=nx;cy=ny;continue}
+  const vert=nx===cx,hs=vert?Math.abs(vy):Math.abs(vx);
+  if(t===BOMB&&hs>.4){explodeAt(ci,BOMB);return true}
+  if(t===NITRO&&hs>2.5){explodeAt(ci,NITRO);return true}
+  if(t===SLUG&&hs>1.5){
+   const s0=Math.hypot(vx,vy);
+   if(EXR[u]){explodeAt(j,u);vx*=.3;vy*=.3;break}
+   const kk=KIND[u];
+   if(kk===SD||kk===BR){
+    if(STR[u]>0&&s0*5>STR[u]){breakCell(j,vx*.4,vy*.4);const loss=Math.max(.2,1-STR[u]/(s0*14));vx*=loss;vy*=loss;AP[ac(j)]+=.5;swap(ci,j);ci=j;cx=nx;cy=ny;continue}
+    vx=vy=0;break;
+   }
+   VX[j]+=vx*.5;VY[j]+=vy*.5;vx*=.35;vy*=.35;break;
+  }
+  if(vert){vy=0;fy=cy+.5;if(k!==PR){vx*=.6}continue}
+  vx*=k===PR?0:-.2;break;
+ }
+ const dr=k===GS?.85:k===LQ?.93:k===PR?.998:.96;
+ VX[ci]=vx*dr;VY[ci]=vy*dr;D[ci]=1;return true;
+}
+
+// ---------- крок ----------
+function phase(i,t){
+ const tm=TM[i];
+ if(IGN[t]&&tm>IGN[t]){ignite(i,t);return true}
+ switch(t){
+ case WATER:if(tm>100){setT(i,STEAM);AP[ac(i)]+=3;return true}if(tm<0){setT(i,ICE);return true}break;
+ case SALTW:if(tm>102){if(R()<.3)setT(i,SALT);else{setT(i,STEAM);AP[ac(i)]+=.6}return true}if(tm<-15){setT(i,ICE);return true}break;
+ case ICE:case SNOW:if(tm>0){setT(i,WATER);return true}break;
+ case STEAM:if(tm<95&&R()<.02){setT(i,WATER);AP[ac(i)]-=1.5;return true}break;
+ case SAND:case BGLASS:if(tm>1250){setT(i,MGLASS);return true}break;
+ case GLASS:if(tm>1300){setT(i,MGLASS);return true}break;
+ case MGLASS:if(tm<1100){setT(i,GLASS);return true}break;
+ case STONE:case RUBBLE:if(tm>1250){setT(i,LAVA);return true}break;
+ case BASALT:if(tm>1200){setT(i,LAVA);return true}break;
+ case BRICK:if(tm>1500){setT(i,LAVA);return true}break;
+ case LAVA:if(tm<850){setT(i,BASALT);return true}break;
+ case METAL:case SLUG:if(tm>1500){setT(i,MMETAL);return true}break;
+ case MMETAL:if(tm<1450){setT(i,METAL);return true}break;
+ case SLAG:if(tm<1000){setT(i,BASALT);return true}break;
+ case WSAND:if(tm>100){setT(i,SAND);return true}break;
+ case LN2:if(tm>-160){setT(i,N2);AP[ac(i)]+=.3;return true}break;
+ case ACID:if(tm>200){setT(i,SMOKE);return true}break;
+ case FIRE:if(!(V[i]&128)&&tm<300){setT(i,SMOKE);return true}break;
+ }
+ return false;
+}
+function step(){
+ tick++;D.fill(0);
+ for(let e=EV.length-1;e>=0;e--)if(tick>=EV[e].at){const f=EV[e].fn;EV.splice(e,1);f()}
+ if(tick%3===0)power();
+ if(tick%8===0)support();
+ if(tick%4===0)blockMap();
+ for(let y=H-1;y>=0;y--){
+  const ltr=R()<.5;
+  for(let kx=0;kx<W;kx++){
+   const x=ltr?kx:W-1-kx,i=y*W+x,t=T[i];
+   if(t===E||D[i])continue;
+   if(phase(i,t))continue;
+   if(STATIC[t]){if(t===C4&&PWR[i])explodeAt(i,C4);continue}
+   const k=KIND[t];
+   if(k===PW||k===LQ||k===GS||k===PR){
+    if(k!==PR){const c=((y>>1)*AW)+(x>>1),ax=AVX[c],ay=AVY[c];if(ax*ax+ay*ay>.03){VX[i]+=ax*CPL[t];VY[i]+=ay*CPL[t]}}
+    if(VX[i]!==0||VY[i]!==0||k===PR){if(t===SLUG)coilBoost(i,x,y);if(ballistic(i,x,y,t))continue}
+   }
+   switch(t){
+   case SAND:
+    if(R()<.04){const j=rn(i,x,y);if(j>=0&&T[j]===WATER&&R()<.5){T[i]=WSAND;if(R()<.35)T[j]=E;D[i]=1;break}}
+    powder(i,x,y,SAND,1);break;
+   case WSAND:powder(i,x,y,WSAND,.1);break;
+   case SALT:{
+    if(R()<.1){const j=rn(i,x,y);if(j>=0){const u=T[j];
+     if(u===WATER&&R()<.4){T[i]=E;T[j]=SALTW;D[j]=1;break}
+     if((u===ICE||u===SNOW)&&R()<.25)setT(j,WATER)}}
+    powder(i,x,y,SALT,.8);break}
+   case SNOW:if(R()<.45)powder(i,x,y,SNOW,.5);break;
+   case ASH:if(R()<.6)powder(i,x,y,ASH,.5);break;
+   case GUNP:case THERM:case BGLASS:case RUBBLE:case SLUG:powder(i,x,y,t,t===RUBBLE?.5:.6);break;
+   case SEED:{
+    if(y<H-1&&!fits(SEED,i+W)){const u=T[i+W];
+     if((u===WSAND&&R()<.03)||(u===SAND&&R()<.003)||(u===PLANT&&R()<.001)){T[i]=PLANT;V[i]=(R()*60|0)|64;L[i]=8+R()*18|0;D[i]=1;break}}
+    powder(i,x,y,SEED,.5);break}
+   case WATER:case SALTW:
+    if(PWR[i]&&R()<(t===SALTW?.0005:.0002)){setT(i,GAS);AP[ac(i)]+=.1;break}
+    liquid(i,x,y,t,5);break;
+   case OIL:case NITRO:liquid(i,x,y,t,3);break;
+   case LN2:liquid(i,x,y,LN2,4);break;
+   case ACID:{
+    const j=rn(i,x,y);
+    if(j>=0){const u=T[j];
+     if(u!==E&&u!==ACID&&u!==GLASS&&u!==VOID&&KIND[u]!==GS){
+      if(u===WATER||u===SALTW){if(R()<.01){setT(i,WATER);break}}
+      else if(R()<.1){if(R()<.3)put(j,SMOKE);else T[j]=E;D[j]=1;if(R()<.3){T[i]=E;break}}
+     }}
+    liquid(i,x,y,ACID,3);break}
+   case LAVA:
+    if(y>0&&T[i-W]===E&&R()<.002){put(i-W,R()<.6?FIRE:SMOKE);D[i-W]=1}
+    liquid(i,x,y,LAVA,R()<.22?1:0);break;
+   case MMETAL:if(R()<.6)liquid(i,x,y,MMETAL,1);break;
+   case MGLASS:if(R()<.3)liquid(i,x,y,MGLASS,R()<.3?1:0);break;
+   case SLAG:if(V[i]>1){V[i]-=1;if(TM[i]<2900)TM[i]=2900}if(y>0&&T[i-W]===E&&R()<.02){put(i-W,FIRE);TM[i-W]=1600;D[i-W]=1}liquid(i,x,y,SLAG,2);break;
+   case FIRE:{
+    if(--L[i]===0){if(V[i]&128){if((V[i]&64)&&R()<.5)setT(i,ASH);else setT(i,SMOKE)}else if(R()<.35)setT(i,SMOKE);else T[i]=E;break}
+    if(V[i]&128){
+     if(TM[i]<950)TM[i]=950;
+     const j=rn(i,x,y);if(j>=0&&(T[j]===WATER||T[j]===SALTW)&&R()<.15){setT(i,SMOKE);break}
+     if(y>0&&T[i-W]===E&&R()<.3){put(i-W,FIRE);L[i-W]=8+R()*14|0;D[i-W]=1}
+    }else if(R()<.85)gas(i,x,y,.8);
+    break}
+   case STEAM:
+    if(--L[i]===0){if(TM[i]<100){setT(i,WATER);AP[ac(i)]-=1.5}else L[i]=60;break}
+    gas(i,x,y,.75);break;
+   case SMOKE:if(--L[i]===0){T[i]=E;break}if(R()<.8)gas(i,x,y,.75);break;
+   case N2:if(--L[i]===0){T[i]=E;break}heavyGas(i,x,y);break;
+   case GAS:{const j=rn(i,x,y);if(j>=0){const u=T[j];if(u===FIRE||u===HEATER||u===LAVA||u===SLAG||TM[j]>450){ignite(i,GAS);break}}if(R()<.5)gas(i,x,y,.3);break}
+   case PLANT:
+    if(V[i]&64){
+     if(R()<.06){
+      if(L[i]===0){bloom(i);break}
+      const dx=R()<.25?(R()<.5?-1:1):0,j=i-W+dx;
+      if(y>1&&x+dx>=0&&x+dx<W&&(T[j]===E||T[j]===WATER)){T[j]=PLANT;V[j]=(V[i]&63)|64;L[j]=L[i]-1;V[i]&=63;D[j]=1}
+      else if(R()<.2)V[i]&=63;
+     }
+    }else if(R()<.012){const j=rn(i,x,y);
+     if(j>=0&&T[j]===WATER){
+      const up=[i-W-1,i-W,i-W+1,i-1,i+1][R()*5|0];
+      if(y>0&&up>=0&&Math.abs((up%W)-x)<=1&&(T[up]===E||T[up]===WATER)){put(up,PLANT);D[up]=1;if(R()<.6)T[j]=E}
+     }}
+    break;
+   case SPOUT:
+    if(R()<.35){const b=y<H-1?i+W:-1;
+     if(b>=0&&T[b]===E){put(b,WATER);D[b]=1}
+     else{const j=rn(i,x,y);if(j>=0&&T[j]===E){put(j,WATER);D[j]=1}}}
+    break;
+   case VOID:nbrs(i,x,y);for(let n=0;n<4;n++){const j=NB[n];if(j>=0&&T[j]!==E&&KIND[T[j]]!==SD&&KIND[T[j]]!==BR)T[j]=E}break;
+   case HEATER:TM[i]=1100;break;
+   case COOLER:TM[i]=-150;break;
+   case COIL:if(L[i])L[i]--;break;
+   case BRICK:
+    if(!SUP[i]&&y<H-1){const b=i+W,u=T[b];
+     if(u===E||KIND[u]===GS||KIND[u]===LQ){swap(i,b);L[b]=Math.min(255,L[b]+1)}
+     else{if(L[i]>4&&R()<.45){setT(i,RUBBLE);VX[i]=(R()-.5)*1.5;VY[i]=-R()*.8}else L[i]=0}}
+    break;
+   }
+  }
+ }
+ heat();air();
+}
+function bloom(i){
+ const grp=R()*FPAL.length|0;
+ for(const o of [0,-1,1,-W,W]){const j=i+o;if(j<0||j>=N)continue;if(T[j]===E||o===0){T[j]=FLOWER;V[j]=o===0?255:grp|(R()<.5?8:0);TM[j]=20}}
+}
+let COILO=[];
+function coilBoost(i,x,y){
+ if(COILO.w!==W){COILO=[];for(let k=1;k<=6;k++)COILO.push(-k*W,k*W);COILO.push(-1,1);COILO.w=W}
+ const vx=VX[i],vy=VY[i],sp=Math.hypot(vx,vy);if(sp<.3)return;
+ for(const o of COILO){const j=i+o;if(j>=0&&j<N&&T[j]===COIL&&PWR[j]){const ns=Math.min(14,sp+2);VX[i]=vx/sp*ns;VY[i]=vy/sp*ns;
+  for(const o2 of [0,-1,1,-2,2,-3,3])if(j+o2>=0&&j+o2<N&&T[j+o2]===COIL)L[j+o2]=12;return}}
+}
+// тепло
+function heat(){
+ for(let y=0,i=0;y<H;y++){
+  const last=y===H-1;
+  for(let x=0;x<W;x++,i++){
+   const a=T[i],ca=COND[a],ha=HCAP[a];
+   if(x<W-1){const j=i+1,b=T[j],k=ca<COND[b]?ca:COND[b];if(k>0){const f=(TM[i]-TM[j])*k;if(f>.01||f<-.01){TM[i]-=f/ha;TM[j]+=f/HCAP[b]}}}
+   if(!last){const j=i+W,b=T[j],k=ca<COND[b]?ca:COND[b];if(k>0){const f=(TM[i]-TM[j])*k;if(f>.01||f<-.01){TM[i]-=f/ha;TM[j]+=f/HCAP[b]}}}
+   if(a===E){const tm=TM[i];if(tm!==20){TM[i]=tm+(20-tm)*.01;if(y>0&&T[i-W]===E&&tm>TM[i-W]+3&&R()<.5){TM[i]=TM[i-W];TM[i-W]=tm}}}
+  }
+ }
+}
+// повітря і тиск
+function blockMap(){
+ ABL.fill(0);
+ for(let i=0;i<N;i++){const k=KIND[T[i]];if(k===SD||k===BR)ABL[ac(i)]=1}
+}
+function air(){
+ const K=.4;
+ for(let cy=0,c=0;cy<AH;cy++)for(let cx=0;cx<AW;cx++,c++){
+  if(ABL[c]){AVX[c]=AVY[c]=0;AP[c]=0;continue}
+  if(cx<AW-1&&!ABL[c+1])AVX[c]+=(AP[c]-AP[c+1])*K;else AVX[c]=0;
+  if(cy<AH-1&&!ABL[c+AW])AVY[c]+=(AP[c]-AP[c+AW])*K;else AVY[c]=0;
+  AVX[c]*=.985;AVY[c]*=.985;
+ }
+ let maxP=0;
+ for(let cy=0,c=0;cy<AH;cy++)for(let cx=0;cx<AW;cx++,c++){
+  if(ABL[c])continue;
+  const div=AVX[c]-(cx>0?AVX[c-1]:0)+AVY[c]-(cy>0?AVY[c-AW]:0);
+  let p=(AP[c]-div*K)*.9995;
+  if(cx===0||cy===0||cx===AW-1||cy===AH-1)p*=.85;
+  AP[c]=p;const ap=p<0?-p:p;if(ap>maxP)maxP=ap;
+ }
+ if(maxP>3)pressureBreak();
+}
+function pressureBreak(){
+ for(let cy=0,c=0;cy<AH;cy++)for(let cx=0;cx<AW;cx++,c++){
+  const p=AP[c],ap=p<0?-p:p;if(ap<3)continue;
+  // клітинки на межі: тиск сусідньої відкритої комірки тисне на стінку
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+   const ny=cy+dy,nx=cx+dx;if(nx<0||ny<0||nx>=AW||ny>=AH)continue;
+   const c2=ny*AW+nx;if(!ABL[c2])continue;
+   for(let sy=0;sy<2;sy++)for(let sx=0;sx<2;sx++){
+    const fx=nx*2+sx,fy=ny*2+sy;if(fx>=W||fy>=H)continue;const j=fy*W+fx,u=T[j];
+    if(STR[u]>0&&ap>STR[u]&&R()<.5){breakCell(j,dx*ap*.08+(R()-.5),dy*ap*.08+(R()-.5));AP[c2]=p*.5}
+   }
+  }
+ }
+}
+// струм
+function power(){
+ PWR.fill(0);let h=0,tl=0;
+ for(let i=0;i<N;i++)if(T[i]===BATT){PWR[i]=1;Q[tl++]=i}
+ while(h<tl){const i=Q[h++],x=i%W;
+  const ns=[i-W,i+W,x>0?i-1:-1,x<W-1?i+1:-1];
+  for(const j of ns)if(j>=0&&j<N&&!PWR[j]&&ECOND[T[j]]){PWR[j]=1;Q[tl++]=j}}
+}
+// опора для цегли
+function support(){
+ SUP.fill(0);let h=0,tl=0;
+ for(let i=0;i<N;i++){if(T[i]!==BRICK)continue;const x=i%W,y=i/W|0;
+  let a=y===H-1;
+  if(!a){const ns=[y>0?i-W:-1,i+W,x>0?i-1:-1,x<W-1?i+1:-1];for(const j of ns)if(j>=0&&ANCH[T[j]]){a=true;break}}
+  if(a){SUP[i]=1;Q[tl++]=i}}
+ while(h<tl){const i=Q[h++],x=i%W;
+  const ns=[i-W,i+W,x>0?i-1:-1,x<W-1?i+1:-1];
+  for(const j of ns)if(j>=0&&j<N&&!SUP[j]&&T[j]===BRICK){SUP[j]=1;Q[tl++]=j}}
+}
+
+// ---------- малювання ----------
+function render(){
+ dep.fill(0);prv.fill(0);
+ const ft=tick>>3;
+ for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){
+  const t=T[i];let c=0,g=0;
+  const d=t===prv[x]?++dep[x]:(dep[x]=1);prv[x]=t;
+  if(view===1){let k=((TM[i]+200)/10)|0;k=k<0?0:k>320?320:k;c=HEAT[k];if(t===E)c=(c&0xffffff)|(110<<24)>>>0;P[i]=c>>>0;G[i]=0;continue}
+  if(t===E){}
+  else if(LIQ[t]){const q=LIQ[t];c=d===1?q.s[(V[i]+ft)&1]:q.l[d>40?40:d];g=q.g}
+  else switch(t){
+   case LAVA:{const p=PAL[LAVA];c=d===1?p[3]:p[(V[i]+(tick>>2))%p.length];g=c;break}
+   case FIRE:{const l=L[i];c=FIREC[l>40?4:l>26?3:l>14?2:l>6?1:0];if(V[i]&128&&l>3)c=FIREC[2+(V[i]+tick)%3];g=c;break}
+   case STEAM:c=STEAMC[L[i]];break;
+   case SMOKE:c=SMOKEC[L[i]];break;
+   case N2:c=N2C[L[i]];break;
+   case GAS:c=GASC[V[i]%3];break;
+   case FLOWER:{const v=V[i];c=v===255?FCENTER:FPAL[(v&7)%FPAL.length][(v>>3)&1];break}
+   case HEATER:c=(x&1)?HEATA:HEATB;g=c;break;
+   case SLUG:{c=SLUGC;const s=Math.abs(VX[i])+Math.abs(VY[i]);if(s>2)g=FIREC[4];break}
+   case BOMB:c=(tick>>3)&1?BOMBL:BOMBC;g=c===BOMBL?c:0;break;
+   case BATT:c=(x%4===0)?BATTY:SH[BATT][(d===1?0:1)*8+(V[i]&7)];break;
+   default:{
+    const a=SH[t];
+    if(a){c=a[(d===1?0:d<4?1:d<9?2:3)*8+(V[i]&7)];
+     if(t===BRICK&&((y&3)===3||((x+((y>>2)&1)*4)&7)===0))c=MORTAR;
+     if((t===SNOW||t===ICE||t===GLASS||t===SALT||t===BGLASS)&&((V[i]*7+tick)&511)===0)c=SPARK;
+     if(t===VOID)g=GVOID;else if(t===SPOUT)g=GSPOUT;else if(t===COOLER)g=GCOOL;
+     else if(t===COIL&&PWR[i])g=L[i]?GCOIL:0;
+     if(PWR[i]&&(t===METAL||t===COIL)&&((V[i]+tick)&15)===0)g=GPWR;}
+   }
+  }
+  const tm=TM[i];
+  if(tm>450&&t!==E&&t!==FIRE&&t!==LAVA&&t!==HEATER&&!LIQ[t]&&KIND[t]!==GS){const kk=Math.min(1,(tm-450)/700),b=BB[Math.min(255,((tm-450)/10)|0)];c=mixc(c,b|0xff000000,kk);g=mixc(g,b,kk)}
+  if(view===2){const p=AP[((y>>1)*AW)+(x>>1)],a=Math.min(1,(p<0?-p:p)/6);if(a>.03){const oc=p>0?0xff3a3aff:0xffff8a3a;c=c?mixc(c,oc,a*.6):((((a*170)|0)<<24)|(oc&0xffffff))>>>0}}
+  P[i]=c;G[i]=g;
+ }
+ ctx.putImageData(img,0,0);gtx.putImageData(gimg,0,0);
+}
+
+// ---------- ввід ----------
+function paint(cx,cy){
+ const r=brush;
+ if(tool===PUSH){const c0=((cy>>1)*AW)+(cx>>1),rr=Math.max(1,r>>1);for(let a=-rr;a<=rr;a++)for(let b=-rr;b<=rr;b++){const c=c0+a*AW+b;if(c>=0&&c<AP.length&&!ABL[c])AP[c]+=1.2}return}
+ const solid=KIND[tool]===SD||KIND[tool]===BR;
+ for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+  if(dx*dx+dy*dy>r*r+r)continue;
+  const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=W||y>=H)continue;
+  const i=y*W+x;
+  if(tool===ERASE){T[i]=E;TM[i]=20;VX[i]=VY[i]=0;continue}
+  if(tool===HOT){TM[i]=Math.min(3500,TM[i]+30);continue}
+  if(tool===COLD){TM[i]=Math.max(-273,TM[i]-30);continue}
+  if(T[i]!==E&&!(solid&&KIND[T[i]]!==SD&&KIND[T[i]]!==BR))continue;
+  if(R()>PROB[tool])continue;
+  put(i,tool);
+ }
+}
+function stroke(ax,ay,bx,by){
+ const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/Math.max(1,brush*.5)));
+ for(let s=1;s<=n;s++)paint(Math.round(ax+(bx-ax)*s/n),Math.round(ay+(by-ay)*s/n));
+}
+function shoot(sx,sy,ex,ey){
+ const dx=ex-sx,dy=ey-sy,len=Math.hypot(dx,dy);if(len<1)return;
+ const sp=Math.min(14,2+len/2.5);if(sx<0||sy<0||sx>=W||sy>=H)return;
+ const i=sy*W+sx;put(i,SLUG);VX[i]=dx/len*sp;VY[i]=dy/len*sp;
+}
+function dropBomb(x,y){if(x<0||y<0||x>=W||y>=H)return;const i=y*W+x;put(i,BOMB);VY[i]=.6}
+function cellAt(e){const r=stage.getBoundingClientRect();return[Math.floor((e.clientX-r.left)/CELL),Math.floor((e.clientY-r.top)/CELL),e.clientX-r.left,e.clientY-r.top]}
+stage.addEventListener('pointerdown',e=>{
+ stage.setPointerCapture(e.pointerId);const[x,y,sx,sy]=cellAt(e);px=lx=x;py=ly=y;
+ if(hinted){hinted=false;hint.style.opacity=0}
+ if(tool===GUN){aimS=[x,y,sx,sy];aimL.setAttribute('x1',sx);aimL.setAttribute('y1',sy);aimL.setAttribute('x2',sx);aimL.setAttribute('y2',sy);aimL.setAttribute('opacity',1);return}
+ if(tool===MEGA){dropBomb(x,y);return}
+ down=true;paint(x,y);
+});
+stage.addEventListener('pointermove',e=>{
+ const[x,y,sx,sy]=cellAt(e);ring.style.left=sx+'px';ring.style.top=sy+'px';ring.classList.add('on');
+ px=x;py=y;
+ if(aimS){aimL.setAttribute('x2',sx);aimL.setAttribute('y2',sy);return}
+ if(down){stroke(lx,ly,x,y);lx=x;ly=y}
+});
+const up=e=>{if(aimS){const[x,y]=cellAt(e);shoot(aimS[0],aimS[1],x,y);aimS=null;aimL.setAttribute('opacity',0)}down=false};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',()=>{aimS=null;aimL.setAttribute('opacity',0);down=false});
+stage.addEventListener('pointerleave',()=>{ring.classList.remove('on')});
+
+// ---------- панель ----------
+const tabsEl=$('tabs'),matsEl=$('mats');let tab=0;
+const label=(t,n)=>n||SHORT[t]||NAME[t];
+function drawTabs(){tabsEl.innerHTML=TOOLS.map((g,k)=>`<button class="tab" role="tab" data-k="${k}" aria-selected="${k===tab}">${g[0]}</button>`).join('')}
+function drawMats(){matsEl.innerHTML=TOOLS[tab][1].map(([t,sw,,n])=>`<button class="mat" data-t="${t}" aria-pressed="${t===tool}"><span class="sw" style="background:${sw}"></span>${label(t,n)}</button>`).join('')}
+const pick=t=>{tool=t;for(const b of matsEl.children)b.setAttribute('aria-pressed',+b.dataset.t===t);ring.style.borderRadius=(t===GUN||t===MEGA)?'0':'50%'};
+tabsEl.addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;tab=+b.dataset.k;drawTabs();drawMats()});
+matsEl.addEventListener('click',e=>{const b=e.target.closest('.mat');if(b)pick(+b.dataset.t)});
+drawTabs();drawMats();
+const selectTool=t=>{for(let k=0;k<TOOLS.length;k++)if(TOOLS[k][1].some(o=>o[0]===t)){tab=k;break}drawTabs();drawMats();pick(t)};
+const szs=[...document.querySelectorAll('.sz')];
+const setSize=s=>{brush=s;for(const b of szs)b.setAttribute('aria-pressed',+b.dataset.s===s);ring.style.width=ring.style.height=(brush*2+1)*CELL+'px'};
+for(const b of szs)b.addEventListener('click',()=>setSize(+b.dataset.s));
+const pb=$('pause'),pi=$('pi'),sb=$('spd'),vb=$('view');
+const PAUSE='<rect x="2" y="1" width="3.5" height="12" rx="1"/><rect x="8.5" y="1" width="3.5" height="12" rx="1"/>',PLAY='<path d="M3 1.5v11l9.5-5.5z"/>';
+const togglePause=()=>{paused=!paused;pi.innerHTML=paused?PLAY:PAUSE;pb.setAttribute('aria-label',paused?'Продовжити':'Пауза')};
+pb.addEventListener('click',togglePause);
+const SPEEDS=[1,2,.5],SPN=['1×','2×','½×'];let si=0;
+sb.addEventListener('click',()=>{si=(si+1)%3;speed=SPEEDS[si];sb.textContent=SPN[si]});
+const VIEWS=['Норма','Тепло','Тиск'];
+vb.addEventListener('click',()=>{view=(view+1)%3;vb.textContent=VIEWS[view];render()});
+function clearAll(){T.fill(0);TM.fill(20);VX.fill(0);VY.fill(0);AP.fill(0);AVX.fill(0);AVY.fill(0);EV=[]}
+$('clear').addEventListener('click',clearAll);
+addEventListener('keydown',e=>{
+ if(e.key==='Escape'){modal.classList.remove('on');return}
+ if(e.key===' '){e.preventDefault();togglePause()}
+ else if(e.key==='['||e.key==='-')setSize(brush===9?5:2);
+ else if(e.key===']'||e.key==='=')setSize(brush===2?5:9);
+ else if(e.key==='v'||e.key==='м')vb.click();
+});
+
+// ---------- досліди ----------
+let S=1,OX=0,OY=0;
+function frame0(){S=Math.min(W/160,H/100);OX=(W-160*S)/2;OY=H-100*S}
+const X=v=>Math.round(OX+v*S),Y=v=>Math.round(OY+v*S);
+function fill(x0,y0,x1,y1,t,onlyE){const a=X(x0),b=Math.max(a+1,X(x1)),c=Y(y0),d=Math.max(c+1,Y(y1));for(let y=Math.max(0,c);y<Math.min(H,d);y++)for(let x=Math.max(0,a);x<Math.min(W,b);x++){const i=y*W+x;if(onlyE&&T[i]!==E)continue;if(t===E){T[i]=E;TM[i]=20}else put(i,t)}}
+function ground(y0,t=STONE){const c=Y(y0);for(let y=Math.max(0,c);y<H;y++)for(let x=0;x<W;x++)put(y*W+x,t)}
+function disc(cx,cy,r,t,ringOnly,onlyE){const X0=OX+cx*S,Y0=OY+cy*S,rr=r*S,th=Math.max(1.7,S*1.6);for(let y=Math.floor(Y0-rr-1);y<=Y0+rr+1;y++)for(let x=Math.floor(X0-rr-1);x<=X0+rr+1;x++){if(x<0||y<0||x>=W||y>=H)continue;const d=Math.hypot(x+.5-X0,y+.5-Y0);if(d>rr)continue;if(ringOnly&&d<rr-th)continue;const i=y*W+x;if(onlyE&&T[i]!==E)continue;put(i,t)}}
+function cup(x0,y0,x1,y1,t,content,lvl){fill(x0,y0,x0+1,y1,t);fill(x1-1,y0,x1,y1,t);fill(x0,y1-1,x1,y1,t);if(content)fill(x0+1,lvl,x1-1,y1-1,content,true)}
+function heatCells(x0,y0,x1,y1,tm){const a=X(x0),b=Math.max(a+1,X(x1)),c=Y(y0),d=Math.max(c+1,Y(y1));for(let y=c;y<d;y++)for(let x=a;x<b;x++)if(x>=0&&y>=0&&x<W&&y<H)TM[y*W+x]=tm}
+const later=(n,fn)=>EV.push({at:tick+n,fn});
+function tree(x,y0,h){fill(x-1,y0-h,x+1,y0,WOOD);disc(x,y0-h,h*.45,PLANT,false,true)}
+function sandbox(){
+ clearAll();
+ const a=Math.floor(W*.07),b=Math.floor(W*.42);
+ const base=x=>H*.17+H*.035*Math.sin(x/W*Math.PI*2.3+.7)+H*.01*Math.sin(x/W*17);
+ const gh=x=>{let h=base(x);if(x>a&&x<b)h-=Math.pow(Math.sin((x-a)/(b-a)*Math.PI),.7)*H*.12;return Math.max(2,Math.floor(h))};
+ for(let x=0;x<W;x++){const h=gh(x);for(let y=H-h;y<H;y++)put(y*W+x,STONE)}
+ const lvl=H-Math.min(gh(a),gh(b))+2;
+ for(let x=a;x<=b;x++)for(let y=lvl;y<H;y++){const i=y*W+x;if(T[i]===E)put(i,WATER)}
+ const s0=Math.floor(W*.62),s1=Math.floor(W*.97);
+ for(let x=s0;x<s1;x++){const k=(x-s0)/(s1-s0),h=Math.floor(Math.pow(Math.sin(k*Math.PI),1.6)*H*.13),g=H-gh(x);for(let y=g-h;y<g;y++)if(y>=0&&R()<.97)put(y*W+x,SAND)}
+ const tx=Math.floor(W*.52),th=Math.floor(H*.2),ty=H-gh(tx);
+ for(let j=0;j<th;j++)for(let dx=-1;dx<=1;dx++){const y=ty-1-j;if(y>0)put(y*W+tx+dx,WOOD)}
+ const cr=Math.max(5,Math.floor(H*.075)),cy=ty-th;
+ for(let dy=-cr;dy<=cr;dy++)for(let dx=-(cr*1.3|0);dx<=cr*1.3;dx++){const k=(dx/1.3)**2+dy*dy;if(k>cr*cr||R()<.12*k/(cr*cr)+.04)continue;const x=tx+dx,y=cy+dy;if(x>=0&&x<W&&y>0&&T[y*W+x]===E)put(y*W+x,PLANT)}
+ for(const fx of [a-4,b+5,b+10]){if(fx<2||fx>=W-2)continue;const n=4+(fx%4);let y=H-gh(fx)-1;for(let j=0;j<n;j++,y--)put(y*W+fx,PLANT);bloom(y*W+fx)}
+}
+const PRESETS=[
+ {n:'Пісочниця',d:'Ставок, дюна, дерево. Малюй що хочеш.',c:'#e9c27b',f:sandbox},
+ {n:'Колба під тиском',d:'Закоркована колба з водою на пальнику. Пара піднімає тиск, і скло лускає.',c:'#9fd6ff',f(){
+  clearAll();frame0();ground(94);
+  fill(62,80,98,82,METAL);fill(62,82,64,94,METAL);fill(96,82,98,94,METAL);fill(70,82,90,86,HEATER);
+  disc(80,69,11,GLASS,true);fill(76,46,77.6,60,GLASS);fill(82.4,46,84,60,GLASS);fill(77.6,56,82.4,61,E);
+  fill(75.5,42,84.5,46.5,WOOD);
+  const X0=OX+80*S,Y0=OY+69*S,rr=9.2*S;for(let y=Y(65);y<H;y++)for(let x=0;x<W;x++){if(Math.hypot(x+.5-X0,y+.5-Y0)<rr&&T[y*W+x]===E)put(y*W+x,WATER)}
+  fill(116,70,132,94,STONE,true);cup(118,52,130,70,GLASS,WATER,60);
+  later(1,()=>{view=1;vb.textContent=VIEWS[1]});
+ }},
+ {n:'Підрив будівлі',d:'Бікфордів шнур, заряди C4 під колонами. Будівля складається.',c:'#c0644a',f(){
+  clearAll();frame0();ground(94);
+  const cols=[60,73,86,99];
+  for(const fy of [80,66,52,38])fill(58,fy,104,fy+2.2,BRICK);
+  for(const cx of cols)fill(cx,38,cx+3,94,BRICK);
+  fill(58,24,104,26,BRICK);fill(79,26,83,38,BRICK);fill(58,26,61,38,BRICK);fill(101,26,104,38,BRICK);
+  for(const cx of cols)fill(cx,87,cx+3,94,C4);
+  fill(30,92.6,104,93.8,FUSE,true);
+  tree(130,94,18);tree(146,94,12);
+  later(40,()=>heatCells(30,92,32,94,600));
+ }},
+ {n:'Мегабомба',d:'Нічне місто. За секунду згори падає бомба.',c:'#ff4d1a',f(){
+  clearAll();frame0();ground(92);
+  const B=[[6,26,48],[32,48,28],[54,74,60],[80,96,38],[102,122,66],[128,152,44]];
+  for(const[a,b,h]of B){fill(a,92-h,b,92,BRICK);for(let y=92-h+3;y<90;y+=5)for(let x=a+2;x<b-2;x+=4)fill(x,y,x+2,y+2.5,E)}
+  tree(29,92,8);tree(77,92,9);tree(99,92,7);tree(125,92,8);
+  later(50,()=>dropBomb(X(80),2));
+ }},
+ {n:'Гаусс-гармата',d:'Котушки під струмом розганяють кулю, і вона пробиває цегляну стіну.',c:'#e09050',f(){
+  clearAll();frame0();ground(94);
+  fill(8,52,104,54,METAL);fill(8,62,104,64,METAL);fill(6,52,8,64,METAL);
+  for(const cx of [26,44,62,80,96])for(const yy of [[48,52],[64,68]])fill(cx,yy[0],cx+5,yy[1],COIL);
+  fill(10,64,12,86,METAL);fill(4,86,18,94,BATT);
+  fill(122,30,128,94,BRICK);cup(138,74,150,94,GLASS,WATER,80);cup(138,56,150,73,GLASS,NITRO,62);fill(136,73,152,74,WOOD);
+  later(30,()=>{const i=Y(61)*W+X(12);put(i,SLUG);VX[i]=1.2});
+ }},
+ {n:'Термит',d:'Купа термиту на сталевій плиті. Пропалює метал наскрізь.',c:'#ffb040',f(){
+  clearAll();frame0();ground(94);
+  fill(40,60,46,94,BRICK);fill(114,60,120,94,BRICK);fill(36,57,124,60,METAL);
+  for(let k=0;k<16;k++)fill(80-k,40+k,80+k,41+k,THERM,true);
+  cup(60,80,100,94,GLASS,WATER,84);
+  later(30,()=>heatCells(72,38,88,47,1500));
+ }},
+ {n:'Рідкий азот',d:'Азот при −196 °C падає у воду: лід, туман, замерзлі квіти.',c:'#cfeaff',f(){
+  clearAll();frame0();ground(94);
+  cup(36,56,124,94,GLASS,WATER,70);
+  for(const x of [20,26,134,142]){fill(x,82,x+1,94,PLANT,true)}
+  fill(56,40,104,52,LN2);
+ }},
+ {n:'Електроліз',d:'Струм розкладає солону воду на газ. Над баком тліє пальник.',c:'#b6ff7a',f(){
+  clearAll();frame0();ground(94);
+  cup(54,62,108,94,GLASS,SALTW,68);
+  fill(20,84,30,94,BATT);fill(24,52,26,84,METAL);fill(24,52,60,54,METAL);fill(58,54,60,88,METAL);
+  fill(48,40,114,41.5,HEATER);
+ }},
+ {n:'Лава і вода',d:'Лавовий водоспад падає в озеро. Базальт, пара, шипіння.',c:'#ff6a1f',f(){
+  clearAll();frame0();ground(94);
+  fill(0,40,46,94,STONE);fill(4,30,42,40,E);fill(0,30,4,40,STONE);
+  fill(4,26,40,38,LAVA);fill(4,38,42,40,HEATER);
+  fill(46,72,160,94,E);fill(46,88,160,94,STONE);fill(48,74,160,88,WATER);
+ }},
+ {n:'Пісочний годинник',d:'Скло, пісок і час. Просто дивись.',c:'#f1d08f',f(){
+  clearAll();frame0();ground(94);
+  const cx=80;for(let y=20;y<=80;y+=.5){const k=Math.abs(y-50)/30,w=1.4+k*k*22;fill(cx-w-1,y,cx-w,y+.6,GLASS);fill(cx+w,y,cx+w+1,y+.6,GLASS)}
+  fill(56,17,104,20,WOOD);fill(56,80,104,83,WOOD);fill(60,83,62,94,WOOD);fill(98,83,100,94,WOOD);
+  for(let y=24;y<46;y+=.5){const k=Math.abs(y-50)/30,w=1.4+k*k*22-1;fill(cx-w,y,cx+w,y+.6,SAND,true)}
+ }},
+ {n:'Тир',d:'Пляшки на полицях, ящик пороху і флакон нітро. Тягни, щоб вистрілити.',c:'#ffd36a',f(){
+  clearAll();frame0();ground(94);
+  fill(96,50,156,52,WOOD);fill(96,72,156,74,WOOD);fill(96,52,98,94,WOOD);fill(154,52,156,94,WOOD);
+  cup(100,38,108,50,GLASS,WATER,42);cup(112,40,120,50,GLASS,OIL,43);cup(124,36,132,50,GLASS,NITRO,40);cup(136,38,144,50,GLASS,ACID,42);
+  cup(102,60,112,72,GLASS,WATER,64);fill(118,62,130,72,GUNP);cup(136,60,146,72,GLASS,SALTW,63);
+  fill(118,84,140,94,BRICK);
+  selectTool(GUN);
+ }}];
+const modal=$('modal');
+$('presets').innerHTML=PRESETS.map((p,k)=>`<button class="card" data-k="${k}"><i style="background:${p.c}"></i><div><b>${p.n}</b><span>${p.d}</span></div></button>`).join('');
+$('presets').addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;const p=PRESETS[+b.dataset.k];view=0;vb.textContent=VIEWS[0];frame0();p.f();blockMap();power();support();modal.classList.remove('on');if(hinted){hinted=false;hint.style.opacity=0}});
+$('labs').addEventListener('click',()=>modal.classList.add('on'));
+$('mx').addEventListener('click',()=>modal.classList.remove('on'));
+modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('on')});
+
+let ti=R()*TIPS.length|0;
+const showTip=()=>{tipEl.style.opacity=0;setTimeout(()=>{tipEl.textContent=TIPS[ti];ti=(ti+1)%TIPS.length;tipEl.style.opacity=1},reduce?0:600)};
+showTip();setInterval(showTip,9000);
+
+function inspect(){
+ if(px<0||py<0||px>=W||py>=H){insp.textContent='Пісок і вода';return}
+ const i=py*W+px,p=AP[ac(i)];
+ insp.textContent=`${NAME[T[i]]} · ${Math.round(TM[i])} °C · тиск ${p>=0?'+':''}${p.toFixed(1)}${PWR[i]?' · струм':''}`;
+}
+let last=performance.now(),acc=0,ic=0;
+function frame(now){
+ acc+=Math.min(100,now-last)*speed;last=now;
+ let n=0;
+ while(acc>=16.6&&n<3){acc-=16.6;n++;if(!paused){if(down&&px>=0)paint(px,py);step()}}
+ if(acc>50)acc=0;
+ if(n)render();
+ if(++ic%6===0)inspect();
+ if(shake>.2&&!reduce){const sx=(R()-.5)*shake,sy=(R()-.5)*shake,tr=`translate(${sx}px,${sy}px)`;cv.style.transform=gv.style.transform=tr;shake*=.88}
+ else if(shake){shake=0;cv.style.transform=gv.style.transform=''}
+ if(flashA>.01){flashEl.style.opacity=reduce?0:flashA;flashA*=.9}else if(flashA){flashA=0;flashEl.style.opacity=0}
+ requestAnimationFrame(frame);
+}
+const ro=new ResizeObserver(()=>{fit();frame0();render()});
+fit();frame0();sandbox();blockMap();render();ro.observe(stage);
+window.__sim={step,render,get T(){return T},get TM(){return TM},get AP(){return AP},get W(){return W},get H(){return H},PRESETS,frame0,blockMap,power,support,setView:v=>{view=v},NAME};
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,212 @@
+{
+  "file": "index.html",
+  "preview": "preview.jpg",
+  "title": "Орбіта — Orbit",
+  "type": "web",
+  "description": "Мінімалістичний аудіо-спектр кільцем навколо годинника, повільні зорі з паралаксом від миші.",
+  "tags": [
+    "Abstract"
+  ],
+  "general": {
+    "supportsaudioprocessing": true,
+    "properties": {
+      "palette": {
+        "order": 1,
+        "text": "Палітра",
+        "type": "combo",
+        "value": "ice",
+        "options": [
+          {
+            "label": "Лід",
+            "value": "ice"
+          },
+          {
+            "label": "Жар",
+            "value": "ember"
+          },
+          {
+            "label": "М'ята",
+            "value": "mint"
+          },
+          {
+            "label": "Моно",
+            "value": "mono"
+          },
+          {
+            "label": "Фіалка",
+            "value": "violet"
+          },
+          {
+            "label": "Свої кольори",
+            "value": "custom"
+          }
+        ]
+      },
+      "color1": {
+        "order": 2,
+        "text": "Колір 1",
+        "type": "color",
+        "value": "0.5 0.84 1",
+        "condition": "palette.value == 'custom'"
+      },
+      "color2": {
+        "order": 3,
+        "text": "Колір 2",
+        "type": "color",
+        "value": "0.7 0.61 1",
+        "condition": "palette.value == 'custom'"
+      },
+      "ringsize": {
+        "order": 10,
+        "text": "Розмір кільця",
+        "type": "slider",
+        "min": 50,
+        "max": 160,
+        "value": 100,
+        "editable": true
+      },
+      "sensitivity": {
+        "order": 11,
+        "text": "Чутливість до звуку",
+        "type": "slider",
+        "min": 10,
+        "max": 300,
+        "value": 100,
+        "editable": true
+      },
+      "smoothing": {
+        "order": 12,
+        "text": "Плавність",
+        "type": "slider",
+        "min": 0,
+        "max": 100,
+        "value": 60,
+        "editable": true
+      },
+      "stars": {
+        "order": 13,
+        "text": "Кількість зірок",
+        "type": "slider",
+        "min": 0,
+        "max": 300,
+        "value": 100,
+        "editable": true
+      },
+      "rotation": {
+        "order": 14,
+        "text": "Швидкість обертання",
+        "type": "slider",
+        "min": 0,
+        "max": 100,
+        "value": 30,
+        "editable": true
+      },
+      "mouse": {
+        "order": 20,
+        "text": "Паралакс від миші",
+        "type": "bool",
+        "value": true
+      },
+      "clock": {
+        "order": 30,
+        "text": "Годинник",
+        "type": "bool",
+        "value": true
+      },
+      "seconds": {
+        "order": 31,
+        "text": "Показувати секунди",
+        "type": "bool",
+        "value": false
+      },
+      "w_enable": {
+        "order": 100,
+        "text": "<b>Віджети</b>",
+        "type": "bool",
+        "value": true
+      },
+      "w_side": {
+        "order": 101,
+        "text": "Сторона",
+        "type": "combo",
+        "value": "right",
+        "options": [
+          {
+            "label": "Справа",
+            "value": "right"
+          },
+          {
+            "label": "Зліва",
+            "value": "left"
+          }
+        ],
+        "condition": "w_enable.value"
+      },
+      "w_scale": {
+        "order": 102,
+        "text": "Розмір віджетів",
+        "type": "slider",
+        "min": 70,
+        "max": 150,
+        "value": 100,
+        "editable": true,
+        "condition": "w_enable.value"
+      },
+      "w_media": {
+        "order": 103,
+        "text": "Зараз грає",
+        "type": "bool",
+        "value": true,
+        "condition": "w_enable.value"
+      },
+      "w_weather": {
+        "order": 104,
+        "text": "Погода",
+        "type": "bool",
+        "value": true,
+        "condition": "w_enable.value"
+      },
+      "w_city": {
+        "order": 105,
+        "text": "Місто",
+        "type": "textinput",
+        "value": "Київ",
+        "condition": "w_enable.value && w_weather.value"
+      },
+      "w_rates": {
+        "order": 106,
+        "text": "Курс долара і євро",
+        "type": "bool",
+        "value": true,
+        "condition": "w_enable.value"
+      },
+      "w_crypto": {
+        "order": 107,
+        "text": "Криптовалюти",
+        "type": "bool",
+        "value": true,
+        "condition": "w_enable.value"
+      },
+      "w_coins": {
+        "order": 108,
+        "text": "Монети (через кому)",
+        "type": "textinput",
+        "value": "BTC,ETH,TON,SOL",
+        "condition": "w_enable.value && w_crypto.value"
+      },
+      "w_claude": {
+        "order": 113,
+        "text": "Статус Claude",
+        "type": "bool",
+        "value": true,
+        "condition": "w_enable.value"
+      },
+      "showfps": {
+        "order": 90,
+        "text": "Показувати FPS",
+        "type": "bool",
+        "value": false
+      }
+    }
+  }
+}

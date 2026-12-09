@@ -1,0 +1,260 @@
+{
+  "file": "index.html",
+  "preview": "preview.jpg",
+  "title": "Шовк — Silk",
+  "type": "web",
+  "description": "Живий шовк, що повільно тече. Блиск дихає під музику, світло йде за курсором. Годинник з датою.",
+  "tags": [
+    "Abstract"
+  ],
+  "general": {
+    "supportsaudioprocessing": true,
+    "properties": {
+      "palette": {
+        "order": 1,
+        "text": "Палітра",
+        "type": "combo",
+        "value": "midnight",
+        "options": [
+          {
+            "label": "Північ",
+            "value": "midnight"
+          },
+          {
+            "label": "Захід",
+            "value": "sunset"
+          },
+          {
+            "label": "Смарагд",
+            "value": "emerald"
+          },
+          {
+            "label": "Графіт",
+            "value": "graphite"
+          },
+          {
+            "label": "Океан",
+            "value": "ocean"
+          },
+          {
+            "label": "Свої кольори",
+            "value": "custom"
+          }
+        ]
+      },
+      "color1": {
+        "order": 2,
+        "text": "Тінь",
+        "type": "color",
+        "value": "0.04 0.06 0.15",
+        "condition": "palette.value == 'custom'"
+      },
+      "color2": {
+        "order": 3,
+        "text": "Тканина",
+        "type": "color",
+        "value": "0.23 0.16 0.56",
+        "condition": "palette.value == 'custom'"
+      },
+      "color3": {
+        "order": 4,
+        "text": "Блиск",
+        "type": "color",
+        "value": "0.78 0.65 1",
+        "condition": "palette.value == 'custom'"
+      },
+      "speed": {
+        "order": 10,
+        "text": "Швидкість",
+        "type": "slider",
+        "min": 1,
+        "max": 100,
+        "value": 35,
+        "editable": true
+      },
+      "scale": {
+        "order": 11,
+        "text": "Розмір складок",
+        "type": "slider",
+        "min": 50,
+        "max": 200,
+        "value": 100,
+        "editable": true
+      },
+      "sheen": {
+        "order": 12,
+        "text": "Блиск",
+        "type": "slider",
+        "min": 0,
+        "max": 100,
+        "value": 60,
+        "editable": true
+      },
+      "audio": {
+        "order": 20,
+        "text": "Реагувати на музику",
+        "type": "bool",
+        "value": true
+      },
+      "audiogain": {
+        "order": 21,
+        "text": "Чутливість до звуку",
+        "type": "slider",
+        "min": 0,
+        "max": 200,
+        "value": 100,
+        "editable": true
+      },
+      "mouse": {
+        "order": 22,
+        "text": "Світло за курсором",
+        "type": "bool",
+        "value": true
+      },
+      "clock": {
+        "order": 30,
+        "text": "Годинник",
+        "type": "combo",
+        "value": "center",
+        "options": [
+          {
+            "label": "По центру",
+            "value": "center"
+          },
+          {
+            "label": "У куті",
+            "value": "corner"
+          },
+          {
+            "label": "Вимкнено",
+            "value": "off"
+          }
+        ]
+      },
+      "seconds": {
+        "order": 31,
+        "text": "Показувати секунди",
+        "type": "bool",
+        "value": false
+      },
+      "quality": {
+        "order": 40,
+        "text": "Якість рендеру",
+        "type": "combo",
+        "value": "0.5",
+        "options": [
+          {
+            "label": "Економ (35%)",
+            "value": "0.35"
+          },
+          {
+            "label": "Баланс (50%)",
+            "value": "0.5"
+          },
+          {
+            "label": "Висока (75%)",
+            "value": "0.75"
+          },
+          {
+            "label": "Максимум (100%)",
+            "value": "1"
+          }
+        ]
+      },
+      "grain": {
+        "order": 41,
+        "text": "Плівкове зерно",
+        "type": "bool",
+        "value": true
+      },
+      "w_enable": {
+        "order": 100,
+        "text": "<b>Віджети</b>",
+        "type": "bool",
+        "value": true
+      },
+      "w_side": {
+        "order": 101,
+        "text": "Сторона",
+        "type": "combo",
+        "value": "right",
+        "options": [
+          {
+            "label": "Справа",
+            "value": "right"
+          },
+          {
+            "label": "Зліва",
+            "value": "left"
+          }
+        ],
+        "condition": "w_enable.value"
+      },
+      "w_scale": {
+        "order": 102,
+        "text": "Розмір віджетів",
+        "type": "slider",
+        "min": 70,
+        "max": 150,
+        "value": 100,
+        "editable": true,
+        "condition": "w_enable.value"
+      },
+      "w_media": {
+        "order": 103,
+        "text": "Зараз грає",
+        "type": "bool",
+        "value": true,
+        "condition": "w_enable.value"
+      },
+      "w_weather": {
+        "order": 104,
+        "text": "Погода",
+        "type": "bool",
+        "value": true,
+        "condition": "w_enable.value"
+      },
+      "w_city": {
+        "order": 105,
+        "text": "Місто",
+        "type": "textinput",
+        "value": "Київ",
+        "condition": "w_enable.value && w_weather.value"
+      },
+      "w_rates": {
+        "order": 106,
+        "text": "Курс долара і євро",
+        "type": "bool",
+        "value": true,
+        "condition": "w_enable.value"
+      },
+      "w_crypto": {
+        "order": 107,
+        "text": "Криптовалюти",
+        "type": "bool",
+        "value": true,
+        "condition": "w_enable.value"
+      },
+      "w_coins": {
+        "order": 108,
+        "text": "Монети (через кому)",
+        "type": "textinput",
+        "value": "BTC,ETH,TON,SOL",
+        "condition": "w_enable.value && w_crypto.value"
+      },
+      "w_claude": {
+        "order": 113,
+        "text": "Статус Claude",
+        "type": "bool",
+        "value": true,
+        "condition": "w_enable.value"
+      },
+      "showfps": {
+        "order": 90,
+        "text": "Показувати FPS",
+        "type": "bool",
+        "value": false
+      }
+    }
+  }
+}

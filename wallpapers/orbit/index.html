@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Орбіта</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#04050a}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #clock{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;
+    color:#fff;font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+  #time{font-weight:200;font-size:clamp(40px,5.6vmin,120px);letter-spacing:.02em;line-height:1;font-variant-numeric:tabular-nums}
+  #date{margin-top:1.1em;font-weight:300;font-size:clamp(10px,1.25vmin,22px);letter-spacing:.38em;text-transform:uppercase;opacity:.6}
+  #clock.off{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="clock"><div id="time">00:00</div><div id="date"></div></div>
+<script>
+(() => {
+'use strict';
+
+const PALETTES = {
+  ice:    { bg: ['#060912', '#0b1630'], a: '#7fd6ff', b: '#b49cff' },
+  ember:  { bg: ['#0c0607', '#241015'], a: '#ffb27a', b: '#ff5e7e' },
+  mint:   { bg: ['#040b0a', '#0a1f1b'], a: '#8ff5cf', b: '#5ec8ff' },
+  mono:   { bg: ['#060607', '#141518'], a: '#f2f4f8', b: '#9aa3b2' },
+  violet: { bg: ['#07050f', '#1a0f33'], a: '#d8a8ff', b: '#6f8cff' },
+};
+const S = {
+  palette: 'ice', ca: null, cb: null,
+  ringSize: 100, sensitivity: 100, smooth: 60,
+  stars: 100, rotation: 30, mouse: true, clock: true, seconds: false, fps: 0, showfps: new URLSearchParams(location.search).has('fps'),
+};
+const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const weRgb = v => v.split(' ').map(x => Math.round(Number(x) * 255));
+const rgba = (c, a) => `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+let P;
+const refresh = () => {
+  const p = PALETTES[S.palette] || PALETTES.ice;
+  P = { bg: p.bg.map(rgb), a: S.palette === 'custom' && S.ca ? S.ca : rgb(p.a), b: S.palette === 'custom' && S.cb ? S.cb : rgb(p.b) };
+  if (S.palette === 'custom') P.bg = [P.a.map(x => x * .03), P.b.map(x => x * .1)];
+  bake();
+};
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d', { alpha: false });
+// background and vignette are static: draw them once into small offscreen canvases and stretch (they are smooth gradients)
+const bgCv = document.createElement('canvas'), vgCv = document.createElement('canvas');
+const bake = () => {
+  if (!P || !W) return;
+  const bw = 480, bh = Math.round(480 * H / W);
+  for (const c of [bgCv, vgCv]) { c.width = bw; c.height = bh; }
+  const b = bgCv.getContext('2d'), v = vgCv.getContext('2d'), d = Math.hypot(bw, bh), m2 = Math.min(bw, bh);
+  const g = b.createRadialGradient(bw / 2, bh / 2, 0, bw / 2, bh / 2, d * .6);
+  g.addColorStop(0, rgba(P.bg[1], 1)); g.addColorStop(1, rgba(P.bg[0], 1));
+  b.fillStyle = g; b.fillRect(0, 0, bw, bh);
+  const vg = v.createRadialGradient(bw / 2, bh / 2, m2 * .3, bw / 2, bh / 2, d * .62);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)');
+  v.fillStyle = vg; v.fillRect(0, 0, bw, bh);
+};
+let W, H, DPR;
+const resize = () => {
+  DPR = Math.min(1.25, devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  bake();
+};
+addEventListener('resize', resize);
+
+// ---------- stars: 3 depth layers, slow orbit around the center ----------
+let stars = [];
+const makeStars = () => {
+  const n = Math.round(260 * S.stars / 100);
+  stars = Array.from({ length: n }, () => {
+    const z = Math.random();
+    return { r: Math.sqrt(Math.random()) * 1.15, a: Math.random() * Math.PI * 2, z,
+      size: .4 + z * 1.3, tw: Math.random() * Math.PI * 2, tws: .5 + Math.random() * 1.5 };
+  });
+};
+
+// ---------- audio ----------
+const N = 64;
+const raw = new Float32Array(N * 2), lvl = new Float32Array(N * 2);
+let bass = 0, energy = 0, gotAudio = false;
+const onAudio = a => { gotAudio = true; for (let i = 0; i < 128; i++) raw[i] = a[i]; };
+if (window.wallpaperRegisterAudioListener) window.wallpaperRegisterAudioListener(onAudio);
+const demo = !window.wallpaperRegisterAudioListener;
+const fake = t => {
+  const beat = Math.pow(Math.max(0, Math.sin(t * Math.PI * 2.05)), 10);
+  for (let i = 0; i < N; i++) {
+    const v = (i < 6 ? beat * .8 : 0) + .22 * Math.exp(-i / 18) * (1 + .6 * Math.sin(t * 2.1 + i * .45))
+      + .08 * Math.max(0, Math.sin(t * 3.3 + i * .9)) * Math.exp(-i / 40);
+    raw[i] = v; raw[N + i] = v * (.85 + .15 * Math.sin(t + i));
+  }
+};
+
+// ---------- mouse ----------
+let mx = 0, my = 0, tmx = 0, tmy = 0;
+addEventListener('mousemove', e => { tmx = e.clientX / W - .5; tmy = e.clientY / H - .5; });
+
+// ---------- clock ----------
+const clockEl = document.getElementById('clock'), timeEl = document.getElementById('time'), dateEl = document.getElementById('date');
+const tick = () => {
+  const d = new Date(), p = x => String(x).padStart(2, '0');
+  timeEl.textContent = p(d.getHours()) + ':' + p(d.getMinutes()) + (S.seconds ? ':' + p(d.getSeconds()) : '');
+  dateEl.textContent = d.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
+  clockEl.className = S.clock ? '' : 'off';
+};
+setInterval(tick, 1000);
+
+window.wallpaperPropertyListener = {
+  applyUserProperties(p) {
+    if (p.palette) S.palette = p.palette.value;
+    if (p.color1) S.ca = weRgb(p.color1.value);
+    if (p.color2) S.cb = weRgb(p.color2.value);
+    if (p.ringsize) S.ringSize = p.ringsize.value;
+    if (p.sensitivity) S.sensitivity = p.sensitivity.value;
+    if (p.smoothing) S.smooth = p.smoothing.value;
+    if (p.stars) { S.stars = p.stars.value; makeStars(); }
+    if (p.rotation) S.rotation = p.rotation.value;
+    if (p.mouse) S.mouse = p.mouse.value;
+    if (p.clock) S.clock = p.clock.value;
+    if (p.seconds) S.seconds = p.seconds.value;
+    if (p.showfps) S.showfps = p.showfps.value;
+    refresh(); tick();
+  },
+  applyGeneralProperties(p) { if (p.fps) S.fps = p.fps; },
+};
+new URLSearchParams(location.search).forEach((v, k) => { if (k === 'palette') S.palette = v; if (k === 'clock') S.clock = v !== 'off'; });
+
+resize(); makeStars(); refresh(); tick();
+
+// ---------- draw ----------
+let spin = 0, last = performance.now(), acc = 0, clockX = 0, clockY = 0;
+const pts = new Float32Array(N * 2 * 2);
+
+const render = (dt, t) => {
+  if (demo) fake(t);
+  // smooth levels: fast attack, soft release, plus neighbour blur -> calm, no jitter
+  const g = S.sensitivity / 100, rel = .04 + (1 - S.smooth / 100) * .25;
+  for (let i = 0; i < N * 2; i++) {
+    const v = Math.min(1.4, raw[i] * g);
+    lvl[i] += (v - lvl[i]) * (v > lvl[i] ? .45 : rel);
+  }
+  let b = 0, e = 0;
+  for (let i = 0; i < 5; i++) b += lvl[i] + lvl[N + i];
+  for (let i = 0; i < N * 2; i++) e += lvl[i];
+  bass += (b / 10 - bass) * .2; energy += (e / (N * 2) - energy) * .1;
+
+  const k = 1 - Math.exp(-dt * 2);
+  if (S.mouse) { mx += (tmx - mx) * k; my += (tmy - my) * k; } else { mx -= mx * k; my -= my * k; }
+  spin += dt * S.rotation / 1000;
+
+  const cx = W / 2, cy = H / 2, m = Math.min(W, H);
+  // background
+  ctx.drawImage(bgCv, 0, 0, W, H);
+
+  // stars
+  const R0 = Math.hypot(W, H) * .5;
+  for (const s of stars) {
+    const ang = s.a + spin * (.3 + s.z * .7);
+    const x = cx + Math.cos(ang) * s.r * R0 - mx * 60 * (s.z + .2);
+    const y = cy + Math.sin(ang) * s.r * R0 - my * 60 * (s.z + .2);
+    const tw = .55 + .45 * Math.sin(t * s.tws + s.tw);
+    ctx.fillStyle = rgba(s.z > .7 ? P.a : [235, 240, 255], (.22 + .6 * s.z) * tw * (1 + energy * .6));
+    const sz = s.size * (1 + bass * .25 * s.z) * 1.6;
+    ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+  }
+
+  // ring geometry
+  const r = m * .2 * S.ringSize / 100 * (1 + bass * .035);
+  const amp = m * .11 * S.ringSize / 100;
+  const rx = cx + mx * 14, ry = cy + my * 14;
+  const breathe = .012 * Math.sin(t * .8);
+  // mirrored: right half = right channel, left half = left channel, low freq at the bottom
+  const M = N * 2;
+  for (let i = 0; i < M; i++) {
+    const half = i < N ? 0 : 1, j = half ? M - 1 - i : i;
+    const ch = half ? N : 0;
+    const v = (lvl[ch + Math.max(0, j - 1)] + 2 * lvl[ch + j] + lvl[ch + Math.min(N - 1, j + 1)]) / 4;
+    const ang = Math.PI / 2 + (i / M) * Math.PI * 2;
+    const rr = r * (1 + breathe) + Math.pow(v, .85) * amp;
+    pts[i * 2] = rx + Math.cos(ang) * rr; pts[i * 2 + 1] = ry + Math.sin(ang) * rr;
+  }
+  const path = () => {
+    ctx.beginPath();
+    for (let i = 0; i <= M; i++) {
+      const a = i % M, b2 = (i + 1) % M;
+      const x0 = pts[a * 2], y0 = pts[a * 2 + 1], x1 = pts[b2 * 2], y1 = pts[b2 * 2 + 1];
+      const mxp = (x0 + x1) / 2, myp = (y0 + y1) / 2;
+      if (i === 0) ctx.moveTo(mxp, myp); else ctx.quadraticCurveTo(x0, y0, mxp, myp);
+    }
+    ctx.closePath();
+  };
+  const grad = ctx.createLinearGradient(rx - r, ry - r, rx + r, ry + r);
+  grad.addColorStop(0, rgba(P.a, 1)); grad.addColorStop(1, rgba(P.b, 1));
+
+  // soft fill between core and wave
+  path();
+  ctx.save();
+  const fill = ctx.createRadialGradient(rx, ry, r * .9, rx, ry, r + amp);
+  fill.addColorStop(0, rgba(P.a, 0)); fill.addColorStop(.35, rgba(P.b, .10 + energy * .15)); fill.addColorStop(1, rgba(P.a, 0));
+  ctx.fillStyle = fill; ctx.fill('evenodd');
+  ctx.restore();
+
+  // glow (layered strokes instead of shadowBlur: cheap and clean)
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = grad;
+  for (const [w, a] of [[14, .05], [7, .1], [3.5, .25]]) { ctx.globalAlpha = a * (1 + bass * .8); ctx.lineWidth = w; path(); ctx.stroke(); }
+  ctx.globalAlpha = 1; ctx.lineWidth = 1.4; path(); ctx.stroke();
+
+  // inner thin circle + slow tick marks
+  ctx.globalAlpha = .35;
+  ctx.lineWidth = 1; ctx.strokeStyle = rgba(P.a, 1);
+  ctx.beginPath(); ctx.arc(rx, ry, r * .86, 0, 6.283); ctx.stroke();
+  ctx.globalAlpha = .5;
+  for (let i = 0; i < 60; i++) {
+    const a = i / 60 * 6.283 - spin * 2, big = i % 5 === 0;
+    const r1 = r * (big ? .80 : .82), r2 = r * .84;
+    ctx.lineWidth = big ? 1.4 : .8;
+    ctx.beginPath(); ctx.moveTo(rx + Math.cos(a) * r1, ry + Math.sin(a) * r1); ctx.lineTo(rx + Math.cos(a) * r2, ry + Math.sin(a) * r2); ctx.stroke();
+  }
+  // orbiting satellite dot
+  const sa = -Math.PI / 2 + spin * 6;
+  ctx.globalAlpha = 1; ctx.fillStyle = rgba(P.b, 1);
+  ctx.beginPath(); ctx.arc(rx + Math.cos(sa) * r * .86, ry + Math.sin(sa) * r * .86, 2.6, 0, 6.283); ctx.fill();
+  ctx.globalAlpha = .25;
+  ctx.beginPath(); ctx.arc(rx + Math.cos(sa) * r * .86, ry + Math.sin(sa) * r * .86, 7, 0, 6.283); ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // vignette
+  ctx.drawImage(vgCv, 0, 0, W, H);
+
+  const tx = Math.round(mx * 14), ty = Math.round(my * 14);
+  if (tx !== clockX || ty !== clockY) { clockX = tx; clockY = ty; clockEl.style.transform = `translate(${tx}px,${ty}px)`; }
+};
+
+const fpsEl = document.createElement('div');
+fpsEl.style.cssText = 'position:fixed;left:12px;bottom:10px;z-index:9;font:12px/1 Consolas,monospace;color:#9f9;background:rgba(0,0,0,.55);padding:5px 7px;border-radius:6px;display:none;pointer-events:none';
+document.body.appendChild(fpsEl);
+let fpsN = 0, fpsT = performance.now();
+const meter = now => {
+  fpsN++;
+  if (now - fpsT >= 1000) { fpsEl.textContent = Math.round(fpsN * 1000 / (now - fpsT)) + ' fps'; fpsN = 0; fpsT = now; }
+  fpsEl.style.display = S.showfps ? 'block' : 'none';
+};
+const frame = now => {
+  requestAnimationFrame(frame);
+  if (document.hidden) { last = now; return; }
+  // draw on every vsync; skip frames only when the screen is clearly faster than the WE fps limit (e.g. 144 Hz with 60 fps)
+  const gap = S.fps > 0 ? 1000 / S.fps : 0;
+  if (now - last < gap * .8) return;
+  const dt = Math.min(.1, (now - last) / 1000);
+  last = now;
+  render(dt, now / 1000);
+  meter(now);
+};
+window.__wp = { render, S };
+requestAnimationFrame(frame);
+})();
+</script>
+<script src="widgets.js"></script>
+</body>
+</html>
