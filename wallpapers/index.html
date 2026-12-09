@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Живі шпалери</title>
+<meta name="claude:search" content="Прев'ю двох живих шпалер для Wallpaper Engine: «Шовк» з тканиною, що тече, і «Орбіта» з аудіо-кільцем навколо годинника. Можна перемикати шпалери й палітри та рухати мишею над екраном. Темна сторінка з великим екраном-монітором посередині.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE calm, premium, quiet
+   IDEA a monitor on a dark desk showing the wallpaper live
+   PICTURE the running wallpaper itself, 16:9, as large as fits
+   COLOUR near-black ground, white ink, palette chips carry the colour
+   TYPE Manrope; LAYOUT title row, screen, controls row */
+:root{color-scheme:dark;--bg:#07080c;--ink:#eef0f6;--mute:#8a90a0;--line:#1d2030}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 48px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:20px}
+h1{font-weight:700;font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0;text-wrap:balance}
+header p{margin:0;color:var(--mute);max-width:52ch}
+.screen{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;
+  box-shadow:0 0 0 1px #24283a,0 40px 120px -30px rgba(0,0,0,.9),0 0 80px -20px var(--glow,#3b2a8f)}
+.screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.stand{width:22%;height:14px;margin:0 auto;background:linear-gradient(#15171f,#0b0c11);border-radius:0 0 10px 10px}
+.bar{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;margin-top:26px}
+.tabs{display:flex;background:#10121a;border:1px solid var(--line);border-radius:999px;padding:4px}
+.tabs button{all:unset;cursor:pointer;padding:10px 20px;min-height:24px;border-radius:999px;font-weight:500;color:var(--mute);transition:background .25s,color .25s}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#07080c}
+.tabs button:focus-visible,.chips button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.chips button{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 14px 8px 8px;min-height:28px;border-radius:999px;border:1px solid var(--line);color:var(--mute);font-size:14px}
+.chips button[aria-pressed=true]{border-color:#fff;color:var(--ink)}
+.dot{width:26px;height:26px;border-radius:50%}
+.note{margin-top:22px;color:var(--mute);font-size:14px;max-width:70ch}
+.note b{color:var(--ink);font-weight:500}
+@media(max-width:600px){.tabs{width:100%}.tabs button{flex:1;text-align:center}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title">Шовк</h1>
+    <p id="desc"></p>
+  </header>
+  <div class="screen" id="screen"><iframe id="f" title="Прев'ю шпалер" src="silk/index.html?fps=1"></iframe></div>
+  <div class="stand"></div>
+  <div class="bar">
+    <div class="tabs" role="group" aria-label="Шпалери">
+      <button data-wp="silk" aria-pressed="true">Шовк</button>
+      <button data-wp="orbit" aria-pressed="false">Орбіта</button>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Палітра"></div>
+  </div>
+  <p class="note">Праворуч віджети: зараз грає, погода, курс, крипта і статус Claude (у прев'ю дані приклад). Зліва внизу лічильник FPS. Наведи мишу на екран: у «Шовку» за нею йде світло, в «Орбіті» зорі зсуваються з паралаксом. <b>Звук тут імітований</b>; у Wallpaper Engine шпалери слухають справжню музику, що грає на компі. Палітри, швидкість, годинник і решта налаштовуються в панелі Wallpaper Engine.</p>
+</div>
+<script>
+{
+const WP = {
+  silk: { name: 'Шовк', desc: 'Тканина, що повільно тече. Блиск дихає під бас, світло йде за курсором.',
+    pals: [['midnight','Північ','#3b2a8f','#c7a7ff'],['sunset','Захід','#b83a5a','#ffc38a'],['emerald','Смарагд','#0f6b5a','#9ff2d4'],['graphite','Графіт','#3a3f4a','#e6e9ef'],['ocean','Океан','#0d4f8b','#7fd6ff']] },
+  orbit: { name: 'Орбіта', desc: 'Аудіо-спектр кільцем навколо годинника. Ліво й право — окремі канали.',
+    pals: [['ice','Лід','#7fd6ff','#b49cff'],['ember','Жар','#ffb27a','#ff5e7e'],['mint',"М'ята",'#8ff5cf','#5ec8ff'],['mono','Моно','#f2f4f8','#9aa3b2'],['violet','Фіалка','#d8a8ff','#6f8cff']] },
+};
+const f = document.getElementById('f'), chips = document.getElementById('chips'), screen = document.getElementById('screen');
+let cur = 'silk', pal = 'midnight';
+
+const drawChips = () => {
+  chips.innerHTML = WP[cur].pals.map(([v, l, a, b]) =>
+    `<button data-p="${v}" aria-pressed="${v === pal}"><span class="dot" style="background:linear-gradient(135deg,${a},${b})"></span>${l}</button>`).join('');
+  const p = WP[cur].pals.find(x => x[0] === pal);
+  screen.style.setProperty('--glow', p[2]);
+};
+const applyPal = () => {
+  try {
+    const l = f.contentWindow.wallpaperPropertyListener;
+    if (l) { l.applyUserProperties({ palette: { value: pal } }); return; }
+  } catch (e) {}
+  f.src = `${cur}/index.html?fps=1&palette=${pal}`;
+};
+const setWp = k => {
+  cur = k; pal = WP[k].pals[0][0];
+  document.getElementById('title').textContent = WP[k].name;
+  document.getElementById('desc').textContent = WP[k].desc;
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.wp === k));
+  f.src = `${k}/index.html?fps=1`;
+  drawChips();
+};
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setWp(b.dataset.wp); });
+chips.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pal = b.dataset.p; drawChips(); applyPal(); });
+setWp('silk');
+}
+</script>
+</body>
+</html>

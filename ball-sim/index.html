@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Шарик у колі</title>
+<meta name="claude:search" content="Дванадцять простих фізичних залипалок з шариком у колі у вертикальному кадрі 9:16: ріст до лопання, подвоєння за відскок, кільця, що розвертаються, коли одне ламається, скло з тріщинами, щілина, що звужується, втеча вдвох, кільце з сегментами-життями, останній, хто вижив, коло, що стискається, удар з порогом, зараження і ефект метелика. Кожен відскок грає ноту мелодії. Схоже на вірусні bouncing ball відео з TikTok.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: спокійна залипалка: одна ідея на режим, чисто і чітко
+   IDEA: вертикальне відео 9:16, яке крутиться безкінечно
+   PICTURE: кадр 9:16 з кільцем, зверху великий лічильник
+   COLOUR and TYPE: чорна ніч, одне неонове кільце на режим, кольорові шарики; Unbounded 900 для лічильника, Inter для кнопок
+   LAYOUT: вкладки режимів, кадр по центру, керування під ним */
+:root{color-scheme:dark;--bg:#04030a;--ink:#f4f3ff;--dim:#8d8aa8;--panel:#120f22;--line:#272340}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+nav,.ctl{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;padding:8px 10px 4px}
+.ctl{padding:6px 10px 10px}
+.fig{position:relative;flex:1;min-height:300px}
+#stage{position:absolute;left:50%;top:0;transform:translateX(-50%);border-radius:14px;overflow:hidden;background:#04030a;box-shadow:0 0 0 1px var(--line)}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#exit{position:absolute;top:10px;right:10px;display:none;opacity:.45;z-index:2}
+body.cine nav,body.cine .ctl{display:none}body.cine #exit{display:block}body.cine #stage{border-radius:0;box-shadow:none}
+button{font:600 13px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 11px;min-height:38px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:#4d4777}button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button.on{background:var(--ink);color:#04030a;border-color:var(--ink)}
+@media(max-width:600px){button{font-size:12px;padding:0 8px;min-height:36px}}
+</style>
+</head>
+<body>
+<nav id="tabs"></nav>
+<div class="fig"><div id="stage"><canvas id="cv"></canvas></div><button id="exit">Вийти</button></div>
+<div class="ctl">
+  <button id="bReset">Заново</button>
+  <button id="bPause">Пауза</button>
+  <button id="bSound">Звук: вимк</button>
+  <button id="bNext">Режими по черзі: вимк</button>
+  <button id="bCine">Кіно-режим</button>
+</div>
+<script>
+{
+const TAU=Math.PI*2,R0=400,DEG=Math.PI/180;
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),stage=document.getElementById('stage');
+let W=1,H=1,DPR=1,S=1,CX=0,CY=0;
+let mode,balls,parts,frags,cracks,rings,ring,segs,R,hp,mult,respawn,phase,endT,endTxt,counter,t,shake,ringHit,X,flashTxt,paused=false,sound=false,cycle=false;
+
+/* ---------- sprites ---------- */
+const gC={},bC={};const hk=h=>((Math.round(h/10)*10)%360+360)%360;
+function glow(h){h=hk(h);if(!gC[h]){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),r=g.createRadialGradient(48,48,0,48,48,48);
+  r.addColorStop(0,`hsla(${h},100%,72%,.7)`);r.addColorStop(.3,`hsla(${h},100%,60%,.22)`);r.addColorStop(1,`hsla(${h},100%,50%,0)`);g.fillStyle=r;g.fillRect(0,0,96,96);gC[h]=c}return gC[h]}
+function bodyS(h){const k=h==='w'?'w':hk(h);if(!bC[k]){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),r=g.createRadialGradient(36,32,3,48,48,48);
+  if(k==='w'){r.addColorStop(0,'#fff');r.addColorStop(.5,'#cfd3e6');r.addColorStop(1,'#6b7090')}else{r.addColorStop(0,'#fff');r.addColorStop(.18,`hsl(${k} 100% 80%)`);r.addColorStop(.6,`hsl(${k} 95% 56%)`);r.addColorStop(1,`hsl(${k} 90% 36%)`)}
+  g.fillStyle=r;g.beginPath();g.arc(48,48,47,0,TAU);g.fill();bC[k]=c}return bC[k]}
+
+/* ---------- audio: Ода до радості, нота на кожен відскок ---------- */
+let ac=null,master,noise,ni=0,lastN=0;
+const MEL=[4,4,5,7,7,5,4,2,0,0,2,4,4,2,2,4,4,5,7,7,5,4,2,0,0,2,4,2,0,0,2,2,4,0,2,4,5,4,0,2,4,5,4,2,0,2,-5,4,4,5,7,7,5,4,2,0,0,2,4,2,0,0];
+function initAudio(){if(sound&&!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=.45;master.connect(ac.destination);
+  const d=ac.createDelay(),fb=ac.createGain();d.delayTime.value=.16;fb.gain.value=.22;master.connect(d);d.connect(fb).connect(d);d.connect(ac.destination);
+  noise=ac.createBuffer(1,ac.sampleRate*.6,ac.sampleRate);const a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**2}catch(e){ac=null}}
+  if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
+function tone(f,type='triangle',v=.2,len=.45,w=0){if(!sound||!ac)return;const n=ac.currentTime+w,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;
+  g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(v,n+.006);g.gain.exponentialRampToValueAtTime(.0001,n+len);o.connect(g).connect(master);o.start(n);o.stop(n+len+.05)}
+function note(){if(!sound||!ac)return;const n=ac.currentTime;if(n-lastN<.09)return;lastN=n;const k=MEL[ni++%MEL.length];tone(523.25*2**(k/12),'triangle',.2,.5);tone(261.6*2**(k/12),'sine',.08,.5)}
+function crash(f=2500,v=.5,len=.6){if(!sound||!ac)return;const s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noise;b.type='bandpass';b.frequency.value=f;b.Q.value=.8;g.gain.value=v;s.connect(b).connect(g).connect(master);s.start();s.stop(ac.currentTime+len)}
+const boom=()=>{crash(900,.7,.8);tone(98,'sine',.5,1.2)};
+
+/* ---------- helpers ---------- */
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const angDiff=(a,b)=>{let d=(a-b)%TAU;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;return d};
+const mk=(x,y,vx,vy,r,h)=>({x,y,vx,vy,r,h,cd:0,tr:[],sq:0,sqa:0,out:0});
+function burst(x,y,h,n,sp=350,sz=6){for(let i=0;i<n&&parts.length<900;i++){const a=Math.random()*TAU,s=rnd(.2,1)*sp;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,h:h+rnd(-20,20),l:rnd(.5,1),s:rnd(.5,1)*sz})}}
+function arcFrags(r,lw,col,from,to,spd){let a=from;while(a<to-.02){const b=Math.min(to,a+rnd(.18,.45)),m=(a+b)/2,cx=Math.cos(m)*r,cy=Math.sin(m)*r,pts=[];
+    for(let k=0;k<=6;k++){const q=a+(b-a)*k/6;pts.push(Math.cos(q)*r-cx,Math.sin(q)*r-cy)}
+    const s=rnd(.5,1)*spd;frags.push({x:cx,y:cy,vx:Math.cos(m)*s+rnd(-80,80),vy:Math.sin(m)*s+rnd(-150,50),rot:0,w:rnd(-4,4),pts,lw,col,line:1,l:2.2});a=b}}
+function glassShards(r){for(let a=0;a<TAU;a+=rnd(.05,.12)){for(let k=0;k<2;k++){const rr=r+rnd(-12,12),cx=Math.cos(a)*rr,cy=Math.sin(a)*rr,pts=[];const n=3+(Math.random()<.4);
+  for(let i=0;i<n;i++){const q=i/n*TAU+rnd(-.4,.4),d=rnd(5,16);pts.push(Math.cos(q)*d,Math.sin(q)*d)}
+  const s=rnd(150,650);frags.push({x:cx,y:cy,vx:Math.cos(a)*s+rnd(-100,100),vy:Math.sin(a)*s+rnd(-200,60),rot:0,w:rnd(-8,8),pts,l:rnd(1.6,2.6)})}}}
+function addCracks(a,big){const px=Math.cos(a)*R0,py=Math.sin(a)*R0;const n=(big?5:3)+Math.floor(Math.random()*3);
+  const grow=(x,y,dir,len,depth)=>{const nx=x+Math.cos(dir)*len,ny=y+Math.sin(dir)*len;cracks.push([x,y,nx,ny]);if(depth>0){grow(nx,ny,dir+rnd(-.6,.6),len*rnd(.5,.8),depth-1);if(Math.random()<.5)grow(nx,ny,dir+rnd(-1.2,1.2),len*.5,depth-1)}};
+  for(let i=0;i<n;i++){const base=Math.random()<.7?a+Math.PI/2*(Math.random()<.5?1:-1):a+Math.PI;grow(px,py,base+rnd(-.5,.5),rnd(18,40)*(big?1.6:1),big?3:2)}
+  const web=[];for(let i=0;i<7;i++){const q=i/7*TAU;web.push([px+Math.cos(q)*9,py+Math.sin(q)*9])}for(let i=0;i<7;i++){const p=web[i],o=web[(i+1)%7];cracks.push([p[0],p[1],o[0],o[1]])}}
+function finish(txt){if(phase==='end')return;phase='end';endT=3.4;endTxt=txt}
+function flash(txt){flashTxt={txt,t:.8}}
+/* wall of a full circle: reflect, returns normal speed */
+function wall(b,Rr,jit=15){const d=Math.hypot(b.x,b.y),lim=Rr-b.r;if(d<=lim||d===0)return 0;const nx=b.x/d,ny=b.y/d;b.x=nx*lim;b.y=ny*lim;const vn=b.vx*nx+b.vy*ny;
+  if(vn<=0)return 0;b.vx-=2*vn*nx;b.vy-=2*vn*ny;if(jit){const j=rnd(-jit,jit);b.vx-=ny*j;b.vy+=nx*j}b.sq=Math.min(1,vn/1000);b.sqa=Math.atan2(ny,nx);return vn}
+/* ring with a gap: either side; returns normal speed when it bounced */
+function gapRing(b,g){const d=Math.hypot(b.x,b.y);if(!d)return 0;const diff=d-g.r;if(Math.abs(diff)>b.r+4)return 0;
+  if(Math.abs(angDiff(Math.atan2(b.y,b.x),g.a))<g.gap/2)return 0;
+  const side=diff>=0?1:-1,nx=b.x/d*side,ny=b.y/d*side,nd=g.r+side*(b.r+4);b.x=b.x/d*nd;b.y=b.y/d*nd;const vn=b.vx*nx+b.vy*ny;
+  if(vn>=0)return 0;b.vx-=2*vn*nx;b.vy-=2*vn*ny;const j=rnd(-12,12);b.vx-=ny*j;b.vy+=nx*j;b.sq=Math.min(1,-vn/1000);b.sqa=Math.atan2(-ny,-nx);return -vn}
+function keepSpeed(b,lo,hi=2400){const sp=Math.hypot(b.vx,b.vy);if(sp<lo&&sp>0){b.vx*=1.01;b.vy*=1.01}if(sp>hi){b.vx*=hi/sp;b.vy*=hi/sp}}
+function collide(onTouch){const n=balls.length;for(let i=0;i<n;i++){const a=balls[i];if(a.out)continue;for(let j=i+1;j<n;j++){const b=balls[j];if(b.out)continue;
+  const dx=b.x-a.x,dy=b.y-a.y,rr=a.r+b.r;if(dx>rr||dx<-rr||dy>rr||dy<-rr)continue;const d2=dx*dx+dy*dy;if(d2>=rr*rr||d2===0)continue;
+  const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,ov=(rr-d)/2;a.x-=nx*ov;a.y-=ny*ov;b.x+=nx*ov;b.y+=ny*ov;const rv=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(rv>0)continue;
+  a.vx+=rv*nx;a.vy+=rv*ny;b.vx-=rv*nx;b.vy-=rv*ny;if(onTouch)onTouch(a,b)}}}
+const inside=()=>balls.filter(b=>!b.out);
+
+/* ---------- modes ---------- */
+const NAMES=['Червоний','Помаранчевий','Жовтий','Лаймовий','Зелений','Мʼятний','Бірюзовий','Блакитний','Синій','Фіолетовий','Пурпурний','Рожевий'];
+const MODES=[
+{id:'grow',tab:'Ріст',cap:'Кожен відскок = більший шарик',hue:200,
+ init(){balls=[mk(0,-120,300,0,14,200)]},
+ step(){const b=balls[0];if(!b||phase==='end')return;const vn=wall(b,R0);if(vn>40){counter++;b.r*=1.028;b.h+=4;note();ringHit=1;
+   if(b.r>R0*.9){burst(b.x,b.y,b.h,260,900,10);arcFrags(R0,7,`hsl(${b.h} 100% 65%)`,0,TAU,500);balls=[];ring=null;shake=14;boom();finish('ЛОПНУВ!')}}keepSpeed(b,300)},
+ big:()=>String(counter),sub:()=>`Відскоків: ${counter}`,ringHue:()=>balls[0]?balls[0].h:200},
+{id:'double',tab:'×2 за відскок',cap:'Кожен відскок = ×2',hue:45,
+ init(){balls=[mk(0,-120,320,0,11,20)]},
+ step(){if(phase==='end')return;const add=[];for(const b of balls){const vn=wall(b,R0);if(vn>40){if(b.cd<=0&&balls.length+add.length<1024){b.cd=.5;const c=Math.cos(.35),s=Math.sin(.35);
+   const nb=mk(b.x,b.y,b.vx*c-b.vy*s,b.vx*s+b.vy*c,b.r,b.h+rnd(15,40));nb.cd=.5;add.push(nb)}note();ringHit=Math.max(ringHit,.6)}}
+   balls.push(...add);counter=balls.length;if(counter>=1024){arcFrags(R0,7,'hsl(45 100% 65%)',0,TAU,420);for(const b of balls)b.out=1;ring=null;shake=14;boom();finish('КОЛО ЛУСНУЛО!')}},
+ big:()=>`${counter} / 1024`},
+{id:'rings',tab:'Кільця',cap:'Зламав кільце: решта крутиться навпаки',hue:300,
+ init(){for(let i=0;i<9;i++){const r=62+i*41;rings.push({r,gap:96/r,a:rnd(0,TAU),w:(i%2?-1:1)*(1.1-i*.05),h:(300+i*22)%360,hit:0})}balls=[mk(0,0,rnd(-200,200),-250,10,60)];counter=9},
+ step(){const b=balls[0];if(!b||b.out)return;for(const g of rings){if(gapRing(b,g)>30){g.hit=1;note()}}
+   const d=Math.hypot(b.x,b.y),ang=Math.atan2(b.y,b.x);
+   for(let i=rings.length-1;i>=0;i--){const g=rings[i];if(d>g.r+b.r+3){arcFrags(g.r,6,`hsl(${g.h} 100% 66%)`,g.a+g.gap/2,g.a-g.gap/2+TAU,300);rings.splice(i,1);counter=rings.length;
+     for(const o of rings){o.w=-o.w;o.hit=1}burst(Math.cos(ang)*g.r,Math.sin(ang)*g.r,g.h,40,400,7);shake=6;crash(1800,.35,.35);tone(523*2**((9-counter)/7),'sine',.25,.6);flash('НАВПАКИ!');
+     if(!rings.length){b.out=1;finish('ВИБРАВСЯ!')}}}keepSpeed(b,380,1700)},
+ big:()=>counter?`Кілець: ${counter}`:''},
+{id:'glass',tab:'Скло',cap:'Розбий скло',hue:190,
+ init(){hp=100;spawnGlass()},
+ step(){const b=balls[0];if(!b||b.out||phase==='end')return;const vn=wall(b,R0-14);if(vn>30){const a=Math.atan2(b.y,b.x);hp-=Math.min(14,3+vn/220);addCracks(a);ringHit=1;
+   burst(b.x,b.y,b.h,70,520,7);balls=[];shake=Math.min(10,vn/150);crash(3200,.35,.4);tone(1800+Math.random()*600,'sine',.12,.25);counter++;
+   if(hp<=0){hp=0;glassShards(R0);cracks=[];ring=null;shake=16;crash(2200,.9,1);tone(130,'sine',.4,1.2);finish('×'+mult.toFixed(1))}else{mult=Math.round((mult+.2)*10)/10;respawn=.6}}},
+ frame(dt){if(respawn>0&&ring!==null){respawn-=dt;if(respawn<=0)spawnGlass()}},
+ big:()=>`×${mult.toFixed(1)}`,bar:()=>[hp/100,`Скло: ${Math.ceil(hp)}%`,hp>30?'#8fe3ff':'#ff5a6e']},
+{id:'narrow',tab:'Щілина звужується',cap:'Кожен удар звужує щілину',hue:150,
+ init(){ring={r:R0,gap:24*DEG,a:-Math.PI/2,w:.7};balls=[mk(0,0,rnd(-300,300),200,14,150)]},
+ step(){const b=balls[0];if(!b||b.out||phase==='end')return;const vn=gapRing(b,ring);if(vn>40){ring.gap=Math.max(0,ring.gap-.8*DEG);ringHit=1;note();
+     if(ring.gap*R0<b.r*2.2){ring.gap=0;burst(b.x,b.y,b.h,160,700,9);balls=[];shake=12;boom();finish('ЗАМУРОВАНИЙ')}}
+   if(Math.hypot(b.x,b.y)>R0+b.r+2){b.out=1;arcFrags(R0,7,'hsl(150 100% 65%)',ring.a+ring.gap/2,ring.a-ring.gap/2+TAU,300);ring=null;shake=10;crash(1500,.5,.5);tone(784,'sine',.3,.8);finish('ВИБРАВСЯ!')}
+   keepSpeed(b,420)},
+ big:()=>ring?`${Math.round(ring.gap/DEG)}°`:'',sub:()=>'Встигне до того, як щілина закриється?'},
+{id:'twice',tab:'Втік = удвох',cap:'Хто втік, повертається удвох',hue:20,
+ init(){ring={r:R0,gap:.45,a:0,w:1.1};balls=[mk(0,-100,260,0,9,20)]},
+ step(){if(phase==='end')return;collide();let inn=0;const add=[];
+   for(const b of balls){if(b.out)continue;if(gapRing(b,ring)>60&&Math.random()<.3)note();
+     if(Math.hypot(b.x,b.y)>R0+b.r+2){b.out=1;burst(b.x,b.y,b.h,14,300,5);tone(660+Math.random()*400,'sine',.1,.2);for(let k=0;k<2;k++)add.push(mk(rnd(-15,15),rnd(-15,15),rnd(-350,350),rnd(-450,-100),9,b.h+rnd(10,40)))}else inn++}
+   for(const a of add){if(inn<300){balls.push(a);inn++}}counter=inn;
+   if(inn>=300){arcFrags(R0,7,'hsl(20 100% 65%)',ring.a+ring.gap/2,ring.a-ring.gap/2+TAU,420);for(const b of balls)b.out=1;ring=null;shake=14;boom();finish('ПЕРЕПОВНЕНО!')}},
+ big:()=>`${counter} / 300`},
+{id:'hp',tab:'Кільце з життями',cap:'36 сегментів по 3 життя',hue:130,
+ init(){segs=Array.from({length:36},()=>3);X={a:0};balls=[mk(0,-100,380,-100,14,55)];counter=36},
+ step(){const b=balls[0];if(!b||b.out)return;const d=Math.hypot(b.x,b.y);
+   if(d>R0-b.r-8){const ang=Math.atan2(b.y,b.x),i=Math.floor((((ang-X.a)%TAU)+TAU)%TAU/(TAU/36));
+     if(segs[i]>0){const vn=wall(b,R0-8);if(vn>30){segs[i]--;ringHit=1;note();const m=X.a+(i+.5)*TAU/36;burst(Math.cos(m)*R0,Math.sin(m)*R0,[0,0,50,130][segs[i]+1]||0,segs[i]?8:40,segs[i]?200:420,5);
+       b.vx*=1.012;b.vy*=1.012;if(!segs[i]){counter--;crash(2600,.3,.3);shake=4}}}
+     else if(d>R0+b.r+4&&phase!=='end'){b.out=1;for(let k=0;k<36;k++)if(segs[k]){const a0=X.a+k*TAU/36;arcFrags(R0,7,`hsl(${[0,0,50,130][segs[k]]} 100% 60%)`,a0+.01,a0+TAU/36-.01,380)}segs=segs.map(()=>0);shake=12;boom();finish('ПРОБИВ!')}}
+   keepSpeed(b,420)},
+ frame(dt){X.a+=.25*dt},
+ big:()=>`Сегментів: ${counter}`,sub:()=>'Зелений 3 · жовтий 2 · червоний 1'},
+{id:'survive',tab:'Останній, хто вижив',cap:'Хто вилетів, той програв',hue:0,
+ init(){ring={r:R0,gap:.42,a:Math.PI/2,w:.5};X={order:[]};balls=NAMES.map((n,i)=>{const a=i/12*TAU;return Object.assign(mk(Math.cos(a)*160,Math.sin(a)*160-40,rnd(-300,300),rnd(-300,0),18,i*30),{name:n})});counter=12},
+ step(){collide();for(const b of balls){if(b.out)continue;if(gapRing(b,ring)>80)note();
+   if(Math.hypot(b.x,b.y)>R0+b.r+2&&phase!=='end'){b.out=1;X.order.push(b);burst(b.x,b.y,b.h,40,400,7);crash(2000,.25,.3);flash(b.name+' вибув');counter=inside().length;
+     if(counter===1){const w=inside()[0];burst(w.x,w.y,w.h,120,600,9);tone(784,'sine',.3,1);finish(w.name.toUpperCase()+'!')}}}},
+ big:()=>`Залишилось: ${counter}`,dots:true},
+{id:'shrink',tab:'Коло стискається',cap:'Коло стискається, удари частішають',hue:260,
+ init(){R=R0;balls=[mk(0,-100,320,0,18,260)]},
+ step(){const b=balls[0];if(!b||phase==='end')return;const vn=wall(b,R);if(vn>40){counter++;note();ringHit=1;b.h+=3}
+   if(R<b.r*1.3){burst(b.x,b.y,b.h,260,900,10);arcFrags(R,7,`hsl(260 100% 65%)`,0,TAU,500);balls=[];ring=null;shake=14;boom();finish('СТИСНУЛО!')}keepSpeed(b,350)},
+ frame(dt){if(phase!=='end')R=Math.max(10,R-dt*(5+t*.12))},
+ big:()=>`${Math.max(0,Math.round(R/R0*100))}%`,sub:()=>`Відскоків: ${counter}`,ringR:()=>R},
+{id:'thresh',tab:'Удар з порогом',cap:'Скло тріскає тільки від сильного удару',hue:200,
+ init(){X={T:1250,last:0,c:0,base:480};balls=[mk(0,-150,X.base,0,16,200)]},
+ step(){const b=balls[0];if(!b||b.out||phase==='end')return;const vn=wall(b,R0-14);if(vn<=30)return;X.last=vn;ringHit=1;
+   if(vn>X.T){X.c++;addCracks(Math.atan2(b.y,b.x),true);burst(b.x,b.y,200,60,500,7);shake=9;crash(3000,.5,.5);tone(1900,'sine',.15,.3);
+     const sp=Math.hypot(b.vx,b.vy)||1;b.vx*=X.base/sp;b.vy*=X.base/sp;
+     if(X.c>=4){glassShards(R0);cracks=[];b.out=1;shake=16;crash(2200,.9,1);tone(130,'sine',.4,1.2);finish('РОЗБИВ!')}}
+   else{if(vn>X.T*.85){flash('МАЙЖЕ!');tone(220,'square',.06,.2)}else note();b.vx*=1.05;b.vy*=1.05}},
+ big:()=>`Тріщин: ${X.c} / 4`,meter:true},
+{id:'infect',tab:'Зараження',cap:'Один хворий. Хто протримається?',hue:0,g:0,
+ init(){balls=[];while(balls.length<50){const a=Math.random()*TAU,d=Math.sqrt(Math.random())*(R0-30),x=Math.cos(a)*d,y=Math.sin(a)*d;if(balls.every(o=>Math.hypot(o.x-x,o.y-y)>24)){const s=rnd(150,250),q=Math.random()*TAU;balls.push(Object.assign(mk(x,y,Math.cos(q)*s,Math.sin(q)*s,10,190+rnd(-15,15)),{inf:0}))}}
+   balls[0].inf=1;balls[0].h=0;balls[0].r=12;counter=49},
+ step(){if(phase==='end')return;collide((a,b)=>{if(a.inf!==b.inf&&Math.random()<.3){for(const o of[a,b]){if(!o.inf){o.inf=1;o.h=0;burst(o.x,o.y,0,14,260,5)}}note();counter=balls.filter(o=>!o.inf).length;
+     if(!counter){flash('');finish('ВСІ ЗАРАЖЕНІ')}}});for(const b of balls){wall(b,R0,0);keepSpeed(b,140,380)}},
+ big:()=>`Здорових: ${counter}`},
+{id:'butterfly',tab:'Ефект метелика',cap:'500 шариків, різниця на старті 0,001',hue:280,
+ init(){balls=[];for(let i=0;i<500;i++)balls.push(mk(-120+i*.001,-150,260,0,5,i/500*320))},
+ step(){if(phase==='end')return;let hit=0;for(const b of balls){if(wall(b,R0,0)>40)hit=1}if(hit){ringHit=.6;note()}},
+ frame(){if(t>45)finish('ХАОС')},
+ big:()=>`${t.toFixed(1)} с`,sub:()=>'Спершу вони рухаються як одна лінія'},
+];
+const M=Object.fromEntries(MODES.map(m=>[m.id,m]));
+function spawnGlass(){const a=rnd(-Math.PI*.8,-Math.PI*.2),s=520*mult;balls=[mk(0,-60,Math.cos(a)*s*.6,Math.sin(a)*s,16,(mult*90)%360)];burst(0,-60,balls[0].h,24,240);tone(330*mult,'sine',.15,.3)}
+
+function init(m){mode=m;balls=[];parts=[];frags=[];cracks=[];rings=[];ring=undefined;segs=null;R=R0;hp=100;mult=1;respawn=0;phase='play';endT=0;endTxt='';counter=0;t=0;shake=0;ringHit=0;ni=0;X={};flashTxt=null;
+  m.init();document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===m.id))}
+
+function update(dt){
+  t+=dt;const G=mode.g===undefined?1000:mode.g;const sub=balls.length>300?3:balls.length>60?5:8,h=dt/sub;
+  for(let s=0;s<sub;s++){for(const b of balls){b.vy+=G*h;b.x+=b.vx*h;b.y+=b.vy*h;b.cd-=h}mode.step(h)}
+  if(mode.frame)mode.frame(dt);
+  if(ring)ring.a+=ring.w*dt;for(const g of rings){g.a+=g.w*dt;g.hit*=Math.pow(.02,dt)}
+  for(const b of balls){b.sq*=Math.pow(.0004,dt);if(balls.length<60){b.tr.push(b.x,b.y);if(b.tr.length>20)b.tr.splice(0,2)}else b.tr.length=0}
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.l-=dt*1.2;p.vy+=500*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.985;if(p.l<=0)parts.splice(i,1)}
+  for(let i=frags.length-1;i>=0;i--){const f=frags[i];f.l-=dt;f.vy+=1000*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.rot+=f.w*dt;if(f.l<=0)frags.splice(i,1)}
+  if(balls.some(b=>b.out))balls=balls.filter(b=>!b.out||(Math.abs(b.x)<1400&&b.y<1600&&b.y>-1600));
+  shake*=Math.pow(.01,dt);ringHit*=Math.pow(.02,dt);if(flashTxt){flashTxt.t-=dt;if(flashTxt.t<=0)flashTxt=null}
+  if(phase==='end'){endT-=dt;if(endT<=0){const i=MODES.indexOf(mode);init(cycle?MODES[(i+1)%MODES.length]:mode)}}
+}
+
+/* ---------- render ---------- */
+function drawBall(b,K,E,F){let ang=0,sx=1,sy=1;if(b.sq>.04){ang=b.sqa;sx=1-.35*b.sq;sy=1+.2*b.sq}
+  const c=Math.cos(ang),s=Math.sin(ang);ctx.setTransform(K*c*sx,K*s*sx,-K*s*sy,K*c*sy,K*b.x+E,K*b.y+F);ctx.drawImage(bodyS(b.h),-b.r,-b.r,b.r*2,b.r*2)}
+function neonArc(r,a0,a1,hue,lw,boost){ctx.beginPath();ctx.arc(0,0,r,a0,a1);ctx.lineCap='round';ctx.globalCompositeOperation='lighter';
+  for(const [w,al,l] of[[lw*4,.08+boost*.1,60],[lw*2,.25+boost*.2,62],[lw,1,78+boost*15]]){ctx.globalAlpha=Math.min(1,al);ctx.strokeStyle=`hsl(${hue} 100% ${l}%)`;ctx.lineWidth=w;ctx.stroke()}
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'}
+function glassRing(){ctx.beginPath();ctx.arc(0,0,R0,0,TAU);ctx.lineWidth=28;ctx.strokeStyle=`rgba(150,220,255,${.13+ringHit*.15})`;ctx.stroke();
+  ctx.lineWidth=1.5;ctx.strokeStyle='rgba(220,245,255,.75)';ctx.beginPath();ctx.arc(0,0,R0-14,0,TAU);ctx.stroke();ctx.beginPath();ctx.arc(0,0,R0+14,0,TAU);ctx.stroke();
+  ctx.globalCompositeOperation='lighter';ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=5;ctx.beginPath();ctx.arc(0,0,R0,-2.6,-2.0);ctx.stroke();ctx.globalCompositeOperation='source-over';
+  ctx.strokeStyle='rgba(235,250,255,.85)';ctx.lineWidth=1.3;ctx.beginPath();for(const c of cracks){ctx.moveTo(c[0],c[1]);ctx.lineTo(c[2],c[3])}ctx.stroke()}
+function fitFont(txt,w,px,weight,fam){let f=px;ctx.font=`${weight} ${f}px ${fam}`;while(f>10&&ctx.measureText(txt).width>w){f--;ctx.font=`${weight} ${f}px ${fam}`}}
+function draw(){
+  const shx=rnd(-1,1)*shake,shy=rnd(-1,1)*shake,K=DPR*S,E=DPR*(CX+shx),F=DPR*(CY+shy),id=mode.id;
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#04030a';ctx.fillRect(0,0,W,H);
+  const bg=ctx.createRadialGradient(CX,CY,0,CX,CY,R0*S*1.6);bg.addColorStop(0,`hsla(${mode.hue},70%,20%,.35)`);bg.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  ctx.setTransform(K,0,0,K,E,F);
+  if(id==='rings')for(const g of rings)neonArc(g.r,g.a+g.gap/2,g.a-g.gap/2+TAU,g.h,5,g.hit);
+  else if(id==='glass'||id==='thresh'){if(phase!=='end'||(id==='glass'&&ring!==null&&hp>0))glassRing()}
+  else if(id==='hp'){if(segs)for(let k=0;k<36;k++)if(segs[k]){const a0=X.a+k*TAU/36;neonArc(R0,a0+.012,a0+TAU/36-.012,[0,0,50,130][segs[k]],6,ringHit*.4)}}
+  else if(ring){neonArc(R0,ring.a+ring.gap/2,ring.a-ring.gap/2+TAU,mode.hue,6,ringHit)}
+  else if(ring===undefined){const r=mode.ringR?mode.ringR():R0;neonArc(r,0,TAU,mode.ringHue?mode.ringHue():mode.hue,6,ringHit)}
+  ctx.globalCompositeOperation='lighter';
+  for(const b of balls){const tr=b.tr,n=tr.length/2;for(let i=0;i<n-1;i++){const k=i/n;ctx.globalAlpha=k*.35;ctx.drawImage(glow(b.h),tr[i*2]-b.r*k*1.6,tr[i*2+1]-b.r*k*1.6,b.r*k*3.2,b.r*k*3.2)}}
+  ctx.globalAlpha=1;const gs=balls.length>200?2.6:3.6;
+  for(const b of balls)ctx.drawImage(glow(b.h),b.x-b.r*gs,b.y-b.r*gs,b.r*gs*2,b.r*gs*2);
+  ctx.globalCompositeOperation='source-over';
+  for(const b of balls)drawBall(b,K,E,F);
+  ctx.setTransform(K,0,0,K,E,F);
+  if(id==='survive'){ctx.font='600 11px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='rgba(255,255,255,.85)';for(const b of balls)if(!b.out)ctx.fillText(b.name.slice(0,3),b.x,b.y-b.r-9)}
+  ctx.globalCompositeOperation='lighter';
+  for(const p of parts){ctx.globalAlpha=Math.min(1,p.l*1.4);const s=p.s*(.5+p.l);ctx.drawImage(glow(p.h),p.x-s*2,p.y-s*2,s*4,s*4)}
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  for(const f of frags){ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.rot);ctx.globalAlpha=Math.min(1,f.l);ctx.beginPath();ctx.moveTo(f.pts[0],f.pts[1]);for(let i=2;i<f.pts.length;i+=2)ctx.lineTo(f.pts[i],f.pts[i+1]);
+    if(f.line){ctx.lineCap='round';ctx.strokeStyle=f.col;ctx.lineWidth=f.lw;ctx.shadowColor=f.col;ctx.shadowBlur=12;ctx.stroke();ctx.shadowBlur=0}
+    else{ctx.closePath();ctx.fillStyle='rgba(170,225,255,.35)';ctx.fill();ctx.strokeStyle='rgba(235,250,255,.8)';ctx.lineWidth=1;ctx.stroke()}ctx.restore()}
+  ctx.globalAlpha=1;
+  /* hud */
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.textAlign='center';ctx.textBaseline='middle';
+  const u=Math.min(W/9,H/16)*.1,low=CY+R0*S;
+  fitFont(mode.cap,W*.9,Math.round(u*5),600,'Inter,sans-serif');ctx.fillStyle='rgba(255,255,255,.72)';ctx.fillText(mode.cap,W/2,H*.055);
+  const big=mode.big();fitFont(big,W*.9,Math.round(u*11),900,'Unbounded,sans-serif');ctx.fillStyle='#fff';ctx.shadowColor=`hsl(${mode.hue} 100% 60%)`;ctx.shadowBlur=18;ctx.fillText(big,W/2,H*.12);ctx.shadowBlur=0;
+  if(mode.sub){fitFont(mode.sub(),W*.9,Math.round(u*4.4),600,'Inter,sans-serif');ctx.fillStyle='rgba(255,255,255,.55)';ctx.fillText(mode.sub(),W/2,low+H*.06)}
+  if(mode.bar){const [f,txt,col]=mode.bar(),bw=W*.5,bx=(W-bw)/2,by=low+H*.045;ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(bx,by,bw,8);ctx.fillStyle=col;ctx.fillRect(bx,by,bw*Math.max(0,f),8);
+    ctx.font=`600 ${Math.round(u*4.4)}px Inter,sans-serif`;ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillText(txt,W/2,by+26)}
+  if(mode.meter){const bw=W*.6,bx=(W-bw)/2,by=low+H*.045,mx=X.T*1.25,f=Math.min(1,X.last/mx),tx=bx+bw*X.T/mx;ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(bx,by,bw,10);
+    ctx.fillStyle=X.last>X.T?'#ff5a6e':X.last>X.T*.85?'#ffd84a':'#8fe3ff';ctx.fillRect(bx,by,bw*f,10);ctx.fillStyle='#fff';ctx.fillRect(tx-1,by-6,2,22);
+    ctx.font=`600 ${Math.round(u*4.2)}px Inter,sans-serif`;ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillText('Сила удару і поріг',W/2,by+28)}
+  if(mode.dots){const n=12,gap=Math.min(22,W*.8/n),x0=W/2-gap*(n-1)/2,y=low+H*.055;balls.concat(X.order||[]).filter((b,i,a)=>a.indexOf(b)===i&&b.name).sort((a,b)=>a.h-b.h).forEach((b,i)=>{
+    ctx.globalAlpha=b.out?.2:1;ctx.fillStyle=`hsl(${b.h} 95% 58%)`;ctx.beginPath();ctx.arc(x0+i*gap,y,gap*.32,0,TAU);ctx.fill()});ctx.globalAlpha=1}
+  if(flashTxt&&flashTxt.txt){ctx.globalAlpha=Math.min(1,flashTxt.t*2);fitFont(flashTxt.txt,W*.8,Math.round(u*6),900,'Unbounded,sans-serif');ctx.fillStyle='#fff';ctx.shadowColor=`hsl(${mode.hue} 100% 60%)`;ctx.shadowBlur=20;
+    ctx.fillText(flashTxt.txt,W/2,CY-R0*S-u*6);ctx.shadowBlur=0;ctx.globalAlpha=1}
+  if(phase==='end'){const p=3.4-endT,sc=p<.3?.5+p/.3*.7:1.2-Math.min(.2,(p-.3)*.4);ctx.save();ctx.translate(W/2,CY);ctx.scale(sc,sc);
+    fitFont(endTxt,W*.8,Math.round(u*11),900,'Unbounded,sans-serif');ctx.shadowColor=`hsl(${mode.hue} 100% 60%)`;ctx.shadowBlur=30;ctx.fillStyle='#fff';ctx.fillText(endTxt,0,0);ctx.restore();ctx.shadowBlur=0}
+  if(paused){ctx.fillStyle='rgba(4,3,10,.55)';ctx.fillRect(0,0,W,H);ctx.font='900 26px Unbounded,sans-serif';ctx.fillStyle='#fff';ctx.fillText('ПАУЗА',W/2,H/2)}
+}
+
+/* ---------- loop + ui ---------- */
+let prev=performance.now();
+function frame(now){const dt=Math.min(1/30,(now-prev)/1000);prev=now;try{if(!paused)update(dt);draw()}catch(e){console.error(e)}requestAnimationFrame(frame)}
+const fig=document.querySelector('.fig');
+function resize(){const r=fig.getBoundingClientRect();let h=r.height,w=h*9/16;if(w>r.width){w=r.width;h=w*16/9}
+  stage.style.width=w+'px';stage.style.height=h+'px';stage.style.top=(r.height-h)/2+'px';W=Math.max(1,w);H=Math.max(1,h);DPR=Math.min(2,window.devicePixelRatio||1);
+  cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);S=Math.min(W*.44,H*.3)/R0;CX=W/2;CY=H*.52}
+const ro=new ResizeObserver(resize);ro.observe(fig);
+const $=id=>document.getElementById(id);
+$('tabs').innerHTML=MODES.map(m=>`<button data-m="${m.id}">${m.tab}</button>`).join('');
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){initAudio();init(M[b.dataset.m])}});
+$('bReset').onclick=()=>init(mode);
+$('bPause').onclick=()=>{paused=!paused;$('bPause').textContent=paused?'Далі':'Пауза'};
+$('bSound').onclick=e=>{sound=!sound;e.currentTarget.textContent='Звук: '+(sound?'увімк':'вимк');e.currentTarget.classList.toggle('on',sound);initAudio()};
+$('bNext').onclick=e=>{cycle=!cycle;e.currentTarget.textContent='Режими по черзі: '+(cycle?'увімк':'вимк');e.currentTarget.classList.toggle('on',cycle)};
+$('bCine').onclick=()=>{document.body.classList.add('cine');try{fig.requestFullscreen&&fig.requestFullscreen().catch(()=>{})}catch(e){}};
+$('exit').onclick=()=>{document.body.classList.remove('cine');try{document.fullscreenElement&&document.exitFullscreen().catch(()=>{})}catch(e){}};
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('cine')});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();$('bPause').click()}});
+window.__sim={init,update,draw,MODES,get st(){return{balls:balls.length,in:inside().length,counter,phase,endTxt,hp,t:+t.toFixed(1)}}};
+init(MODES[0]);resize();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

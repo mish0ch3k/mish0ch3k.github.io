@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Дерево звуку</title>
+<meta name="claude:search" content="Залипалка: світне фрактальне дерево, що росте від звуку. Вмикаєш вбудовану демо-музику, свій трек або мікрофон, і гілки ростуть від гучності, гойдаються від басу, розкриваються від високих частот, а на ударах розпускаються квіти. Нічна сцена з відображенням у воді, сяйвом і пелюстками, що падають. Аудіовізуалізатор, generative art, music visualizer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,300;1,9..144,500&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: тихо, нічно, медитативно; жодного шуму в інтерфейсі
+   IDEA: дерево біля нічної води, що слухає музику і росте від неї
+   PICTURE: весь екран: світне дерево, горизонт, відображення, пелюстки
+   COLOUR and TYPE: чорнильна ніч, фіолет стовбура, бірюза кінчиків, теплі рожеві квіти; Fraunces italic + Manrope
+   LAYOUT: полотно на весь екран, маленька назва вгорі зліва, скляна панель знизу, що ховається */
+:root{color-scheme:dark;--bg:#05060d;--ink:#e9e6ff;--dim:#9a96c4;--glass:rgba(18,18,38,.55);--line:rgba(190,180,255,.14);--acc:#ff9ad5}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:fixed;left:max(3vw,16px);top:max(2.5vh,14px);pointer-events:none;transition:opacity .6s}
+.top h1{margin:0;font:italic 300 clamp(26px,3.4vw,40px)/1.05 Fraunces,Georgia,serif;letter-spacing:.01em}
+.top p{margin:6px 0 0;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+#bar{position:fixed;left:50%;bottom:max(3vh,14px);transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px;border-radius:22px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:opacity .6s,transform .6s;max-width:calc(100vw - 20px)}
+#bar button{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:16px;color:var(--ink);font:600 14px Manrope,sans-serif;white-space:nowrap;transition:background .2s,color .2s,transform .15s}
+#bar button:hover{background:rgba(255,255,255,.07)}
+#bar button:active{transform:scale(.96)}
+#bar button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#bar button.on{background:rgba(255,154,213,.16);color:#ffd3ec}
+#bar svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#bar .sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+.meter{display:flex;gap:3px;align-items:flex-end;height:22px;padding:0 10px}
+.meter i{width:4px;border-radius:2px;height:3px;background:var(--dim);transition:height .05s}
+.meter i:nth-child(1){background:#c58bff}.meter i:nth-child(2){background:#7fd7ff}.meter i:nth-child(3){background:#ffb3df}
+body.idle #bar{opacity:0;transform:translate(-50%,12px);pointer-events:none}
+body.idle .top{opacity:.35}
+body.idle{cursor:none}
+#start{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 60%,rgba(5,6,13,.2),rgba(5,6,13,.78));transition:opacity .8s}
+#start.gone{opacity:0;pointer-events:none}
+.card{max-width:520px;text-align:center}
+.card h2{margin:0 0 14px;font:italic 300 clamp(40px,7vw,64px)/1.02 Fraunces,Georgia,serif;text-wrap:balance}
+.card p{margin:0 auto 26px;color:var(--dim);font-size:16px;max-width:440px;text-wrap:pretty}
+.card .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.card button{all:unset;cursor:pointer;height:48px;padding:0 22px;border-radius:24px;border:1px solid var(--line);background:var(--glass);font:600 15px Manrope,sans-serif;color:var(--ink);transition:transform .15s,background .2s}
+.card button:hover{background:rgba(255,255,255,.1)}
+.card button:active{transform:scale(.96)}
+.card button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.card button.pri{background:linear-gradient(135deg,#ff9ad5,#a98bff);color:#160b24;border:0}
+.card small{display:block;margin-top:18px;color:var(--dim);font-size:13px}
+#toast{position:fixed;left:50%;bottom:92px;transform:translate(-50%,10px);max-width:min(440px,calc(100vw - 32px));padding:12px 16px;border-radius:14px;background:rgba(20,18,40,.92);border:1px solid var(--line);font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#drop{position:fixed;inset:12px;border:2px dashed rgba(255,154,213,.5);border-radius:24px;display:none;place-items:center;font:italic 300 32px Fraunces,serif;background:rgba(5,6,13,.5)}
+body.dragging #drop{display:grid}
+@media(max-width:640px){#bar button span{display:none}#bar button{padding:0 12px}.meter{padding:0 6px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<header class="top"><h1>Дерево звуку</h1><p id="stat">тиша. дерево чекає</p></header>
+
+<div id="start">
+  <div class="card">
+    <h2>Посади дерево і дай йому музику</h2>
+    <p>Гучність — це ріст. Баси гойдають крону, високі розводять гілки, а на кожному ударі розпускаються квіти. Коли дерево виросте, воно відцвіте і з'явиться нове.</p>
+    <div class="row">
+      <button class="pri" id="sDemo">Увімкнути демо-музику</button>
+      <button id="sFile">Свій трек</button>
+      <button id="sMic">Мікрофон</button>
+    </div>
+    <small>Трек можна просто перетягнути у вікно</small>
+  </div>
+</div>
+
+<nav id="bar" aria-label="Керування">
+  <button id="bDemo" title="Демо-музика"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg><span>Демо</span></button>
+  <button id="bFile" title="Свій трек"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>Трек</span></button>
+  <button id="bMic" title="Мікрофон"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>Мікрофон</span></button>
+  <div class="sep"></div>
+  <button id="bNew" title="Нове дерево (N)"><svg viewBox="0 0 24 24"><path d="M12 21v-7M12 14c-4 0-6-3-6-6 3 0 6 2 6 6zM12 14c4 0 6-3 6-6-3 0-6 2-6 6z"/></svg><span>Нове дерево</span></button>
+  <button id="bFs" title="На весь екран (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <div class="meter" aria-hidden="true"><i></i><i></i><i></i></div>
+</nav>
+<div id="toast" role="status"></div>
+<div id="drop">Відпусти трек тут</div>
+<input type="file" id="file" accept="audio/*" hidden>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('c'),cx=cv.getContext('2d');
+const mk=()=>{const c=document.createElement('canvas');return [c,c.getContext('2d')]};
+const [sc,sx]=mk(),[bgc,bx]=mk();
+const halves=[mk(),mk(),mk(),mk()];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W=0,H=0,DPR=1,GY=0,S=0,RX=0;
+
+// ---------- tree storage ----------
+const N=3000;
+const P=new Int32Array(N),D=new Uint8Array(N),A=new Float32Array(N),L=new Float32Array(N),G=new Float32Array(N),
+  Hu=new Float32Array(N),Ph=new Float32Array(N),Sp=new Uint8Array(N),K=new Uint16Array(N),
+  X=new Float32Array(N),Y=new Float32Array(N),AA=new Float32Array(N),EX=new Float32Array(N),EY=new Float32Array(N);
+let n=0,maxD=10,ratio=.75,baseHue=270,lean=0,treeAlpha=1,state='grow',stateT=0,growing=0,trees=0;
+let blooms=[],petals=[],motes=[];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+const add=(p,d,rel,len,h)=>{
+  const i=n++;P[i]=p;D[i]=d;A[i]=rel;L[i]=len;G[i]=0;Hu[i]=h;Ph[i]=Math.random()*6.28;Sp[i]=0;
+  const hb=Math.round((((h%360)+360)%360)/12)%30;K[i]=d*32+hb;return i;
+};
+const newTree=()=>{
+  n=0;blooms.forEach(toPetal);blooms=[];trees++;
+  maxD=Math.random()<.5?9:10;ratio=rnd(.72,.78);lean=rnd(-.08,.08);
+  baseHue=[275,255,300,235][trees%4]+rnd(-10,10);
+  RX=W/2+rnd(-.04,.04)*W;
+  add(-1,0,lean,S*.16,baseHue);G[0]=.04;
+  treeAlpha=1;state='grow';stateT=0;
+};
+
+// ---------- audio state ----------
+let AC=null,an=null,fd=null,monitor=null,el=null,elSrc=null,micSrc=null,micStream=null,demo=null,mode='none';
+let bass=0,mid=0,high=0,E=0,bAvg=0,lastBeat=0,peak=.2,gust=0,gustV=0,spec=new Float32Array(48);
+
+const spawn=i=>{
+  Sp[i]=1;const d=D[i]+1;
+  let k=(high>.3&&d<7&&Math.random()<.55)?3:2;
+  if(d>3&&Math.random()<.12)k=1;
+  const spread=.3+high*.55+rnd(0,.12);
+  const abs=AA[i]||-Math.PI/2;
+  for(let j=0;j<k;j++){
+    if(n>=N)return;
+    let rel=k===1?rnd(-.35,.35):k===2?(j?1:-1)*spread*rnd(.65,1.25):(j-1)*spread*1.15+rnd(-.08,.08);
+    rel+=(-Math.PI/2-(abs+rel))*.1;
+    const h=Hu[i]-rnd(7,13)+(bass-high)*50+rnd(-8,8);
+    add(i,d,rel,L[i]*ratio*rnd(.82,1.12),h);
+  }
+};
+
+const toPetal=b=>{
+  if(petals.length>420)return;
+  petals.push({x:EX[b.i]||RX,y:EY[b.i]||GY,vx:rnd(-8,8),vy:rnd(-4,6),h:b.h,r:b.r*.7,life:1,landed:0,ph:Math.random()*6});
+};
+const bloom=strength=>{
+  if(n<20)return;
+  const cnt=Math.min(7,1+(strength*7|0));
+  let made=0;
+  for(let a=0;a<cnt*6&&made<cnt;a++){
+    const i=(Math.random()*n)|0;
+    if(D[i]<4||G[i]<.6)continue;
+    made++;
+    blooms.push({i,t0:now,h:(330+rnd(0,55)+(high>.4?rnd(-60,0):0))%360,r:S*rnd(.0035,.007)*(1+strength*.4)});
+    if(blooms.length>180)toPetal(blooms.shift());
+  }
+};
+
+// ---------- sprites ----------
+const spr=new Map();
+const sprite=h=>{
+  h=((Math.round(h/10)*10)%360+360)%360;let c=spr.get(h);if(c)return c;
+  c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+  const r=g.createRadialGradient(32,32,0,32,32,32);
+  r.addColorStop(0,'rgba(255,250,252,.95)');r.addColorStop(.12,`hsla(${h},100%,78%,.85)`);
+  r.addColorStop(.4,`hsla(${h},95%,60%,.2)`);r.addColorStop(1,`hsla(${h},90%,50%,0)`);
+  g.fillStyle=r;g.fillRect(0,0,64,64);spr.set(h,c);return c;
+};
+
+// ---------- layout ----------
+const drawBg=()=>{
+  bgc.width=cv.width;bgc.height=cv.height;bx.setTransform(DPR,0,0,DPR,0,0);
+  let g=bx.createLinearGradient(0,0,0,GY);
+  g.addColorStop(0,'#03040a');g.addColorStop(.65,'#090a1d');g.addColorStop(1,'#16133a');
+  bx.fillStyle=g;bx.fillRect(0,0,W,GY);
+  g=bx.createLinearGradient(0,GY,0,H);g.addColorStop(0,'#0c0b22');g.addColorStop(1,'#030409');
+  bx.fillStyle=g;bx.fillRect(0,GY,W,H-GY);
+  for(let i=0;i<220;i++){const y=Math.random()**1.6*GY*.9,x=Math.random()*W,a=Math.random()*.55*(1-y/GY);
+    bx.fillStyle=`rgba(210,205,255,${a})`;bx.fillRect(x,y,Math.random()<.1?1.6:1,Math.random()<.1?1.6:1);}
+  g=bx.createRadialGradient(W/2,GY,0,W/2,GY,W*.6);g.addColorStop(0,'rgba(120,90,220,.22)');g.addColorStop(1,'rgba(120,90,220,0)');
+  bx.fillStyle=g;bx.fillRect(0,0,W,H);
+};
+const resize=()=>{
+  DPR=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;
+  cv.width=sc.width=Math.round(W*DPR);cv.height=sc.height=Math.round(H*DPR);
+  let w=sc.width,h=sc.height;for(const [c] of halves){w=Math.max(1,w>>1);h=Math.max(1,h>>1);c.width=w;c.height=h;}
+  const oldS=S;
+  GY=H*.8;S=Math.min(H*.95,W*1.2);
+  if(oldS){const f=S/oldS;for(let i=0;i<n;i++)L[i]*=f}
+  RX=W/2;
+  drawBg();
+};
+addEventListener('resize',resize);
+resize();newTree();
+for(let i=0;i<46;i++)motes.push({x:Math.random(),y:Math.random(),s:rnd(.4,1),ph:Math.random()*6});
+
+// ---------- analysis ----------
+const band=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=fd[i];return s/((b-a)*255)};
+const analyse=dt=>{
+  if(!an||mode==='none'){bass*=.9;mid*=.9;high*=.9;E*=.9;spec.fill(0);return}
+  an.getByteFrequencyData(fd);
+  const sr=AC.sampleRate,bw=sr/an.fftSize,bi=f=>Math.max(1,Math.round(f/bw));
+  const b=band(bi(30),bi(220)),m=band(bi(220),bi(2600)),h=band(bi(2600),bi(11000));
+  const raw=b*.45+m*.4+h*.5*.3;
+  peak=Math.max(peak*Math.pow(.86,dt),raw,.14);
+  const g=1/peak,gate=x=>Math.max(0,Math.min(1,(x-.12)/.88));
+  bass+=(gate(b*g*.85)-bass)*.4;mid+=(gate(m*g)-mid)*.25;high+=(gate(h*g*1.6)-high)*.25;
+  E+=(gate(raw*g)-E)*.15;
+  if(b>bAvg*1.22+.035&&now-lastBeat>.26&&b*g>.35){lastBeat=now;onBeat(Math.min(1,b*g))}
+  bAvg+=(b-bAvg)*.06;
+  const lo=bi(40),hi=bi(9000);
+  for(let i=0;i<48;i++){const f0=Math.round(lo*Math.pow(hi/lo,i/48)),f1=Math.max(f0+1,Math.round(lo*Math.pow(hi/lo,(i+1)/48)));
+    const v=Math.min(1,band(f0,f1)*g*.8);spec[i]+=(v-spec[i])*.35;}
+};
+const onBeat=s=>{if(!reduce)gustV+=s*.9;bloom(s)};
+
+// ---------- frame ----------
+let now=0,last=performance.now(),statT=0;
+const meters=document.querySelectorAll('.meter i');
+const frame=ts=>{
+  const dt=Math.max(0,Math.min(.05,(ts-last)/1000));last=Math.max(last,ts);now+=dt;
+  analyse(dt);
+  // wind spring
+  gustV+=(-gust*9-gustV*3.2)*dt;gust+=gustV*dt;
+  const breeze=reduce?0:Math.sin(now*.37)*.012*(.4+E)+gust*.05;
+
+  // growth
+  const spd=S*(.0006+.037*Math.pow(E,1.5));
+  growing=0;
+  if(state==='grow'||state==='full'){
+    const m=n;
+    for(let i=0;i<m;i++){
+      if(G[i]<1){G[i]=Math.min(1,G[i]+spd*dt/((1+D[i]*.35)*L[i]));growing++;}
+      else if(!Sp[i]&&D[i]<maxD&&n<N-3&&E>.02)spawn(i);
+    }
+    if(state==='grow'&&n>30&&growing===0&&(n>=N-3||!hasSpawnable()))state='full',stateT=0;
+  }
+  if(state==='full'){stateT+=dt*(.25+E*1.5);if(stateT>40)startFade()}
+  if(state==='fade'){treeAlpha-=dt/3.2;if(treeAlpha<=0)newTree()}
+
+  // positions
+  const sw=reduce?0:1;
+  for(let i=0;i<n;i++){
+    const p=P[i];let x,y,a;
+    if(p<0){x=RX;y=GY;a=-Math.PI/2+A[i]}else{x=EX[p];y=EY[p];a=AA[p]+A[i]}
+    a+=(Math.sin(now*1.1+Ph[i])*.006*sw+breeze)*(.25+D[i]*.12);
+    AA[i]=a;X[i]=x;Y[i]=y;const l=L[i]*G[i];EX[i]=x+Math.cos(a)*l;EY[i]=y+Math.sin(a)*l;
+  }
+
+  // ---- scene layer ----
+  sx.setTransform(1,0,0,1,0,0);sx.clearRect(0,0,sc.width,sc.height);sx.setTransform(DPR,0,0,DPR,0,0);
+  sx.globalAlpha=Math.max(0,treeAlpha);sx.lineCap='round';sx.globalCompositeOperation='source-over';
+  const paths=new Map();
+  for(let i=0;i<n;i++){if(G[i]<=0)continue;let p=paths.get(K[i]);if(!p){p=new Path2D();paths.set(K[i],p)}p.moveTo(X[i],Y[i]);p.lineTo(EX[i],EY[i]);}
+  const keys=[...paths.keys()].sort((a,b)=>a-b),w0=S*.026;
+  for(const k of keys){const d=k>>5,hb=k&31;
+    sx.lineWidth=Math.max(.7,w0*Math.pow(.66,d));
+    sx.strokeStyle=`hsl(${hb*12} ${58+d*3}% ${Math.min(60,24+d*4)}% / ${d<5?1:Math.max(.5,1-(d-4)*.09)})`;sx.stroke(paths.get(k));}
+  sx.globalCompositeOperation='lighter';
+  // buds on growing tips
+  for(let i=0;i<n;i++){if(G[i]>=1||D[i]<2)continue;const r=S*(.003+E*.005);sx.drawImage(sprite(Hu[i]-30),EX[i]-r,EY[i]-r,r*2,r*2)}
+  // blooms
+  for(const b of blooms){const age=now-b.t0,k=Math.min(1,age*2.5),e=1+2.2*Math.pow(k-1,3)+1.2*Math.pow(k-1,2);
+    const r=b.r*e*(1+high*.5+(now-lastBeat<.15?.25:0));sx.drawImage(sprite(b.h),EX[b.i]-r*2,EY[b.i]-r*2,r*4,r*4)}
+  sx.globalAlpha=1;
+  // petals
+  for(let j=petals.length-1;j>=0;j--){const q=petals[j];
+    if(!q.landed){q.vy+=(14-q.vy)*dt*.8;q.vx+=((breeze*900)-q.vx)*dt*.5;q.x+=(q.vx+Math.sin(now*2+q.ph)*12)*dt;q.y+=q.vy*dt;if(q.y>=GY){q.y=GY;q.landed=1}}
+    else q.life-=dt*.12;
+    if(q.life<=0){petals.splice(j,1);continue}
+    const r=q.r*1.6;sx.globalAlpha=q.life*.9;sx.drawImage(sprite(q.h),q.x-r,q.y-r,r*2,r*2)}
+  // motes
+  for(const m of motes){m.y-=dt*.012*m.s*(1+E*3);if(m.y<0)m.y=1;
+    const x=(m.x+Math.sin(now*.3+m.ph)*.02)*W,y=GY-m.y*GY*.85,r=S*.005*m.s*(1+high*2);
+    sx.globalAlpha=.25+high*.6;sx.drawImage(sprite(190+m.s*40),x-r,y-r,r*2,r*2)}
+  sx.globalAlpha=1;sx.globalCompositeOperation='source-over';
+
+  // ---- glow chain ----
+  let src=sc;for(const [c,g] of halves){g.clearRect(0,0,c.width,c.height);g.drawImage(src,0,0,c.width,c.height);src=c}
+
+  // ---- composite ----
+  cx.setTransform(1,0,0,1,0,0);cx.globalCompositeOperation='source-over';cx.globalAlpha=1;
+  cx.drawImage(bgc,0,0);
+  const gyD=GY*DPR,Wd=cv.width,Hd=cv.height;
+  // horizon glow + spectrum reeds
+  cx.globalCompositeOperation='lighter';
+  let g=cx.createRadialGradient(Wd/2,gyD,0,Wd/2,gyD,Wd*.5);
+  g.addColorStop(0,`rgba(150,110,255,${.06+bass*.16})`);g.addColorStop(1,'rgba(150,110,255,0)');
+  cx.fillStyle=g;cx.fillRect(0,0,Wd,Hd);
+  const bw=Wd/96;
+  for(let i=0;i<48;i++){const v=spec[i];if(v<.02)continue;const h=v*Hd*.03;
+    cx.fillStyle=`hsla(${280-i*2.4},90%,70%,${.03+v*.12})`;
+    cx.fillRect(Wd/2+i*bw,gyD-h,Math.max(1,bw*.35),h*1.6);cx.fillRect(Wd/2-(i+1)*bw,gyD-h,Math.max(1,bw*.35),h*1.6);}
+  cx.fillStyle=`rgba(200,180,255,${.18+E*.3})`;cx.fillRect(0,gyD-.5*DPR,Wd,DPR);
+  // reflection
+  cx.save();cx.beginPath();cx.rect(0,gyD,Wd,Hd-gyD);cx.clip();
+  cx.globalCompositeOperation='source-over';
+  const wob=reduce?0:Math.sin(now*1.7)*1.5*DPR;
+  cx.setTransform(1,0,0,-1,wob,2*gyD+2*DPR);cx.globalAlpha=.3;cx.drawImage(sc,0,0);
+  cx.globalCompositeOperation='lighter';cx.globalAlpha=.5;cx.drawImage(halves[2][0],0,0,Wd,Hd);
+  cx.restore();
+  g=cx.createLinearGradient(0,gyD,0,Hd);g.addColorStop(0,'rgba(5,5,14,0)');g.addColorStop(.7,'rgba(4,4,10,.92)');
+  cx.globalCompositeOperation='source-over';cx.globalAlpha=1;cx.fillStyle=g;cx.fillRect(0,gyD,Wd,Hd-gyD);
+  // tree + glow
+  cx.drawImage(sc,0,0);
+  cx.globalCompositeOperation='lighter';
+  cx.globalAlpha=.4;cx.drawImage(halves[1][0],0,0,Wd,Hd);
+  cx.globalAlpha=.45+bass*.3;cx.drawImage(halves[2][0],0,0,Wd,Hd);
+  cx.globalAlpha=.45+bass*.4;cx.drawImage(halves[3][0],0,0,Wd,Hd);
+  cx.globalAlpha=1;cx.globalCompositeOperation='source-over';
+
+  // UI
+  meters[0].style.height=(3+bass*19)+'px';meters[1].style.height=(3+mid*19)+'px';meters[2].style.height=(3+high*19)+'px';
+  if((statT-=dt)<=0){statT=.3;updStat()}
+};
+const loop=ts=>{frame(ts);requestAnimationFrame(loop)};
+const hasSpawnable=()=>{for(let i=0;i<n;i++)if(!Sp[i]&&D[i]<maxD)return true;return false};
+const startFade=()=>{if(state==='fade')return;state='fade';blooms.forEach(toPetal);blooms=[]};
+const MODES={none:'',demo:'демо-музика',file:'твій трек',mic:'мікрофон'};
+const updStat=()=>{
+  const f=blooms.length;
+  const s=state==='fade'?'відцвітає…':mode==='none'?'тиша. дерево чекає':state==='full'?'виросло і цвіте':'росте';
+  $('stat').textContent=(MODES[mode]?MODES[mode]+' · ':'')+`${n} гілок · ${f} квітів · ${s}`;
+};
+
+// ---------- audio ----------
+const ensure=()=>{
+  if(!AC){
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    an=AC.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=.7;fd=new Uint8Array(an.frequencyBinCount);
+    monitor=AC.createGain();an.connect(monitor);monitor.connect(AC.destination);
+  }
+  if(AC.state==='suspended')AC.resume();
+};
+const stopAll=()=>{
+  if(demo){demo.stop();demo=null}
+  if(el)el.pause();
+  if(micStream){micStream.getTracks().forEach(t=>t.stop());micSrc.disconnect();micStream=null}
+  mode='none';syncBtns();
+};
+const syncBtns=()=>{$('bDemo').classList.toggle('on',mode==='demo');$('bFile').classList.toggle('on',mode==='file');$('bMic').classList.toggle('on',mode==='mic')};
+const hideStart=()=>$('start').classList.add('gone');
+
+const startDemo=()=>{ensure();stopAll();monitor.gain.value=1;demo=makeDemo();mode='demo';syncBtns();hideStart()};
+const playFile=f=>{
+  if(!f||!/^audio\//.test(f.type)&&!/\.(mp3|wav|ogg|m4a|flac|aac|opus|webm)$/i.test(f.name)){toast('Це не схоже на аудіофайл');return}
+  ensure();stopAll();monitor.gain.value=1;
+  if(!el){el=new Audio();el.loop=true;elSrc=AC.createMediaElementSource(el);elSrc.connect(an)}
+  if(el.src)URL.revokeObjectURL(el.src);
+  el.src=URL.createObjectURL(f);
+  el.play().then(()=>{mode='file';syncBtns();hideStart();toast('Грає: '+f.name.replace(/\.[^.]+$/,''))}).catch(()=>toast('Не вдалося відтворити цей файл'));
+};
+const startMic=async()=>{
+  ensure();
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw 0;
+    const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    stopAll();micStream=st;micSrc=AC.createMediaStreamSource(st);micSrc.connect(an);monitor.gain.value=0;
+    mode='mic';syncBtns();hideStart();toast('Слухаю. Заспівай, поклацай або увімкни музику поруч');
+  }catch(e){toast('Мікрофон тут недоступний. Увімкни демо або перетягни трек у вікно. Якщо відкрити файл сторінки локально в браузері, мікрофон працює')}
+};
+
+function makeDemo(){
+  const t0=AC.currentTime,bpm=84,beat=60/bpm,step=beat/2;
+  const bus=AC.createGain();bus.gain.setValueAtTime(0,t0);bus.gain.linearRampToValueAtTime(.85,t0+1.2);
+  const comp=AC.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=3;bus.connect(comp);comp.connect(an);
+  const ir=AC.createBuffer(2,AC.sampleRate*3.2,AC.sampleRate);
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.8)}
+  const rev=AC.createConvolver();rev.buffer=ir;const rvG=AC.createGain();rvG.gain.value=.55;rev.connect(rvG);rvG.connect(bus);
+  const dl=AC.createDelay(2);dl.delayTime.value=beat*.75;const fb=AC.createGain();fb.gain.value=.38;dl.connect(fb);fb.connect(dl);
+  const dlO=AC.createGain();dlO.gain.value=.3;dl.connect(dlO);dlO.connect(bus);dlO.connect(rev);
+  const nb=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);{const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const fq=m=>440*Math.pow(2,(m-69)/12);
+  const chords=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],roots=[45,41,48,43];
+  const pent=[64,67,69,72,74,76,79,81,84];
+  const env=(gn,t,a,peakV,dec)=>{gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(peakV,t+a);gn.gain.exponentialRampToValueAtTime(.0008,t+a+dec)};
+  const pad=(notes,t,dur)=>{for(const m of notes)for(const det of[-7,7]){
+    const o=AC.createOscillator(),f=AC.createBiquadFilter(),gn=AC.createGain();o.type='sawtooth';o.frequency.value=fq(m);o.detune.value=det;
+    f.type='lowpass';f.Q.value=.6;f.frequency.setValueAtTime(380,t);f.frequency.linearRampToValueAtTime(1500,t+dur*.5);f.frequency.linearRampToValueAtTime(450,t+dur);
+    gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(.028,t+1.6);gn.gain.setValueAtTime(.028,t+dur-.2);gn.gain.linearRampToValueAtTime(0,t+dur+1.4);
+    o.connect(f);f.connect(gn);gn.connect(bus);gn.connect(rev);o.start(t);o.stop(t+dur+1.5);}};
+  const bassN=(m,t)=>{const o=AC.createOscillator(),f=AC.createBiquadFilter(),gn=AC.createGain();o.type='triangle';o.frequency.value=fq(m);
+    f.type='lowpass';f.frequency.value=320;env(gn,t,.01,.42,.5);o.connect(f);f.connect(gn);gn.connect(bus);o.start(t);o.stop(t+.6)};
+  const kick=t=>{const o=AC.createOscillator(),gn=AC.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.13);
+    env(gn,t,.004,.95,.42);o.connect(gn);gn.connect(bus);o.start(t);o.stop(t+.5)};
+  const hat=(t,v)=>{const s=AC.createBufferSource(),f=AC.createBiquadFilter(),gn=AC.createGain();s.buffer=nb;f.type='highpass';f.frequency.value=7500;
+    env(gn,t,.002,.09*v,.05);s.connect(f);f.connect(gn);gn.connect(bus);s.start(t,Math.random()*.5);s.stop(t+.08)};
+  const pluck=(m,t,v)=>{const o=AC.createOscillator(),o2=AC.createOscillator(),f=AC.createBiquadFilter(),gn=AC.createGain();
+    o.type='triangle';o2.type='sine';o.frequency.value=fq(m);o2.frequency.value=fq(m+12);
+    f.type='lowpass';f.frequency.setValueAtTime(3800,t);f.frequency.exponentialRampToValueAtTime(700,t+.35);
+    env(gn,t,.004,.13*v,.9);o.connect(f);o2.connect(f);f.connect(gn);gn.connect(bus);gn.connect(dl);gn.connect(rev);
+    o.start(t);o2.start(t);o.stop(t+1);o2.stop(t+1)};
+  const lvl=bar=>{const b=bar%32;return b<4?0:b<8?1:b<12?2:b<20?3:b<24?1:3};
+  let k=0,next=t0+.1,lastNote=4;
+  const play=(k,t)=>{
+    const bar=k>>3,s=k&7,ci=(bar>>1)&3,I=lvl(bar);
+    if(s===0&&!(bar&1))pad(chords[ci],t,beat*8);
+    if(I>=2&&(s===0||s===3||(s===4&&Math.random()<.5)))bassN(roots[ci]-12,t);
+    if(I>=3&&(s===0||s===4||(s===6&&Math.random()<.2)))kick(t);
+    if(I>=2&&(s&1))hat(t,.5+Math.random()*.5);
+    if(I>=1&&Math.random()<(I>=3?.62:.42)){lastNote=Math.max(0,Math.min(pent.length-1,lastNote+((Math.random()*5)|0)-2));pluck(pent[lastNote],t,I>=3?1:.75)}
+  };
+  const timer=setInterval(()=>{while(next<AC.currentTime+.25){play(k,next);next+=step;k++}},40);
+  return{stop(){clearInterval(timer);const t=AC.currentTime;bus.gain.cancelScheduledValues(t);bus.gain.setValueAtTime(bus.gain.value,t);bus.gain.linearRampToValueAtTime(0,t+.5);setTimeout(()=>comp.disconnect(),900)}};
+}
+
+// ---------- ui ----------
+let tt=0;
+const toast=s=>{const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),4200)};
+$('sDemo').onclick=startDemo;
+$('bDemo').onclick=()=>mode==='demo'?stopAll():startDemo();
+$('sFile').onclick=$('bFile').onclick=()=>{if(mode==='file'){stopAll();return}$('file').click()};
+$('file').onchange=e=>{playFile(e.target.files[0]);e.target.value=''};
+$('sMic').onclick=startMic;
+$('bMic').onclick=()=>mode==='mic'?stopAll():startMic();
+$('bNew').onclick=startFade;
+const fs=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>toast('Повний екран тут недоступний'))}catch(e){toast('Повний екран тут недоступний')}};
+$('bFs').onclick=fs;
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();
+  if(k==='n'||k==='т')startFade();else if(k==='f'||k==='а')fs();else if(k===' '){e.preventDefault();mode==='demo'?stopAll():startDemo()}});
+let idleT=0;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>{if(mode!=='none')document.body.classList.add('idle')},3500)};
+['pointermove','pointerdown','keydown'].forEach(ev=>addEventListener(ev,wake));wake();
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('dragging')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dragging')});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('dragging');const f=e.dataTransfer.files[0];if(f)playFile(f)});
+
+window.__t={get n(){return n},get state(){return state},get E(){return E},get blooms(){return blooms.length},startDemo,startFade,setE(v){E=v},sim(sec,e){mode='sim';for(let i=0;i<sec*20;i++){E=e;high=.4;bass=.5;if(i%12===0)bloom(.7);frame(last+50)}}};
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

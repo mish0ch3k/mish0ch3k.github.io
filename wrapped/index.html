@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Telegram Wrapped</title>
+<meta name="description" content="Річні підсумки твоїх переписок у Telegram у форматі сторіс. Входиш, браузер рахує, нічого не зберігається.">
+<meta name="claude:search" content="Річні підсумки переписок у Telegram у форматі сторіс: людина завантажує свій JSON-експорт із Telegram Desktop, і сторінка локально в браузері рахує топ співрозмовників, кількість повідомлень, активні години, емодзі, слова, голосові та стріки. Яскраві анімовані слайди на кшталт музичних річних підсумків і картка-підсумок, яку можна зберегти. Є демо з вигаданими даними.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@200..900&family=Manrope:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: святковий, впевнений, як добре зверстаний постер; без шуму.
+   IDEA: стос карток-сторіс, що їх гортаєш пальцем; кожна картка = один факт про твій рік.
+   PICTURE: віяло з трьох карток-сторіс на головній; у сторіс у кожного слайда своя графіка (годинник, хвиля, бари).
+   COLOUR and TYPE: ультрамарин #2f3cff, лайм #d7ff3a, корал #ff5a3c, бузок #c7b6ff, чорнило #121218; Unbounded + Manrope.
+   LAYOUT: головна = синє поле з віялом карток і кнопками, нижче інструкція у три кроки; сторіс на весь екран 9:16. */
+:root{color-scheme:light dark;--bg:light-dark(#f5f5f1,#101016);--ink:light-dark(#121218,#f1f1ee);--mut:light-dark(#5c5c66,#a3a3ad);--card:light-dark(#fff,#1a1a22);--line:light-dark(#e3e3dc,#2a2a34);
+--blue:#2f3cff;--lime:#d7ff3a;--coral:#ff5a3c;--lilac:#c7b6ff;--yel:#ffd23f;--night:#16133d;--k:#121218}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.d{font-family:Unbounded,Manrope,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer}
+.btn{min-height:48px;padding:0 22px;border-radius:999px;border:0;font-weight:800;font-size:16px;display:inline-flex;align-items:center;gap:10px;transition:transform .15s}
+.btn:active{transform:scale(.96)}.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+.b1{background:var(--lime);color:var(--k)}.b2{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
+.hero{background:var(--blue);color:#fff;padding:clamp(28px,5vw,72px) max(5vw,16px) clamp(36px,5vw,80px)}
+.hin{max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center}
+.hero h1{font-size:clamp(38px,5.6vw,68px);font-weight:900;text-wrap:balance}
+.hero p.lead{font-size:18px;max-width:34em;opacity:.92;margin:18px 0 26px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.lock{display:flex;gap:10px;align-items:flex-start;margin-top:26px;font-size:15px;max-width:32em;opacity:.9}
+.lock svg{flex:none;margin-top:2px}
+.fan{position:relative;height:clamp(340px,44vw,520px)}
+.sc{position:absolute;left:50%;top:50%;width:clamp(120px,13.5vw,200px);aspect-ratio:9/16;border-radius:22px;padding:18px;box-shadow:0 30px 60px -20px rgba(0,0,40,.55);display:flex;flex-direction:column;justify-content:space-between;color:var(--k);overflow:hidden}
+.sc .bars{display:flex;gap:4px}.sc .bars i{flex:1;height:3px;border-radius:2px;background:rgba(0,0,0,.2)}.sc .bars i.f{background:rgba(0,0,0,.7)}
+.sc small{font-weight:800;font-size:13px}.sc b{font-family:Unbounded;font-size:clamp(20px,2.5vw,36px);white-space:nowrap;line-height:1;font-weight:900}
+.c1{background:var(--coral);transform:translate(-156%,-40%) rotate(-9deg)}
+.c2{background:var(--lilac);transform:translate(56%,-52%) rotate(8deg)}
+.c3{background:var(--lime);transform:translate(-55%,-54%) rotate(-1deg);z-index:2}
+.drop{margin-top:22px;border:2px dashed rgba(255,255,255,.45);border-radius:20px;padding:16px 18px;font-size:15px;transition:background .2s}
+.drop.ov{background:rgba(255,255,255,.12)}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:auto}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:26px;padding:0;list-style:none;counter-reset:s}
+.steps li{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px}
+.steps li::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--blue);color:#fff;font:700 17px Unbounded;margin-bottom:14px}
+.steps b{display:block;font-size:17px;margin-bottom:6px}.steps p{margin:0;color:var(--mut);font-size:15px}
+kbd{font:inherit;font-weight:700;background:light-dark(#eef0ff,#23234a);color:light-dark(#2f3cff,#c3c8ff);padding:1px 7px;border-radius:6px;white-space:nowrap}
+h2{font-size:clamp(26px,3.2vw,38px);text-wrap:balance}
+.note{color:var(--mut);font-size:15px;margin-top:18px;max-width:60em}
+.ready{display:none;margin-top:22px;background:rgba(0,0,0,.18);border-radius:20px;padding:18px}
+.ready.on{display:block}.ready p{margin:0 0 12px}
+.chip{min-height:44px;padding:0 16px;border-radius:999px;border:0;background:rgba(255,255,255,.16);color:#fff;font-weight:800}
+.chip.on{background:#fff;color:var(--blue)}
+.err{color:var(--k);background:var(--yel);border-radius:14px;padding:12px 16px;margin-top:14px;display:none;font-weight:600}
+.err.on{display:block}
+.prog{display:none;margin-top:22px}.prog.on{display:block}
+.pbar{height:8px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden}.pbar i{display:block;height:100%;width:0;background:var(--lime);transition:width .3s}
+footer{padding:28px max(5vw,16px);color:var(--mut);font-size:14px;text-align:center}
+/* stories */
+#st{position:fixed;inset:0;z-index:50;background:#08080c;display:none;place-items:center}
+#st.on{display:grid}
+.frame{position:relative;height:min(100dvh,calc(100vw*16/9));width:min(100vw,calc(100dvh*9/16));max-height:900px;max-width:506px;overflow:hidden;border-radius:clamp(0px,calc((100vw - 520px)*9),24px);user-select:none;-webkit-user-select:none}
+.top{position:absolute;top:0;left:0;right:0;z-index:5;padding:12px 12px 0}
+.pg{display:flex;gap:4px}.pg i{flex:1;height:3px;border-radius:3px;background:rgba(127,127,127,.35);overflow:hidden}.pg i b{display:block;height:100%;width:0;background:currentColor}
+.tb{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-weight:800;font-size:13px}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:inherit;display:grid;place-items:center;margin-right:-8px}
+.sl{position:absolute;inset:0;padding:78px 26px 30px;display:none;flex-direction:column}
+.sl.on{display:flex}
+.sl .k{font-weight:800;font-size:15px;opacity:.85}
+.sl h3{font-size:clamp(26px,7.4cqw,36px);font-weight:700;margin:8px 0 0;text-wrap:balance}
+.big{font-family:Unbounded;font-weight:900;font-size:clamp(54px,19cqw,96px);line-height:.95;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.frame{container-type:inline-size}
+.sl p{font-size:16px;margin:10px 0 0;max-width:30em}
+.grow{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:0}
+.sl .a{opacity:0;transform:translateY(18px)}
+.sl.on .a{animation:up .6s cubic-bezier(.2,.8,.2,1) forwards}
+.sl.on .a:nth-child(2){animation-delay:.12s}.sl.on .a:nth-child(3){animation-delay:.24s}.sl.on .a:nth-child(4){animation-delay:.36s}.sl.on .a:nth-child(5){animation-delay:.48s}.sl.on .a:nth-child(6){animation-delay:.6s}
+@keyframes up{to{opacity:1;transform:none}}
+.tap{position:absolute;top:70px;bottom:0;z-index:3;width:34%}.tap.l{left:0}.tap.r{right:0;width:66%}
+.nav{position:absolute;top:50%;z-index:6;width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;transform:translateY(-50%)}
+.nav.p{left:max(12px,calc(50% - 253px - 72px))}.nav.n{right:max(12px,calc(50% - 253px - 72px))}
+@media(max-width:700px){.nav{display:none}}
+.split{display:flex;height:54px;border-radius:14px;overflow:hidden;font-weight:800;font-size:14px}
+.split>div{display:flex;align-items:center;padding:0 12px;white-space:nowrap}
+.rk{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.rk .n{font:900 26px Unbounded;opacity:.45}.rk .nm{font-weight:800;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk .v{font-weight:800;font-variant-numeric:tabular-nums}
+.rk .br{grid-column:2/4;height:8px;border-radius:8px;background:currentColor;opacity:.9;transform-origin:left;transform:scaleX(0);transition:transform 1s cubic-bezier(.2,.8,.2,1)}
+.sl.on .rk .br{transform:scaleX(var(--w))}
+.rk+.rk{margin-top:10px}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.facts div{border-radius:16px;padding:12px 14px;background:rgba(0,0,0,.12)}.facts b{display:block;font:800 26px Unbounded;letter-spacing:-.03em}.facts span{font-size:13px;font-weight:600;opacity:.85}
+.wd{display:flex;gap:6px;align-items:flex-end;height:120px}.wd div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;font-size:12px;font-weight:800}
+.wd i{width:100%;border-radius:8px;background:currentColor;opacity:.35;height:0;transition:height .9s cubic-bezier(.2,.8,.2,1)}.wd i.m{opacity:1}
+.emo{font-size:clamp(90px,34cqw,150px);line-height:1}
+.er{display:flex;gap:10px;flex-wrap:wrap}.er span{background:rgba(0,0,0,.08);border-radius:14px;padding:8px 12px;font-size:26px;display:flex;align-items:center;gap:8px}.er small{font-size:14px;font-weight:800}
+.ws{display:flex;flex-direction:column;gap:2px}.ws span{font-family:Unbounded;font-weight:700;line-height:1.1;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws em{font:600 13px Manrope;opacity:.6;font-style:normal;margin-left:8px;letter-spacing:0}
+.svgw svg{width:100%;height:auto;display:block}
+@media(max-width:520px){.frame{width:100vw;height:100dvh;max-height:none;border-radius:0}}
+#shareImg{flex:1 1 0;min-height:0;width:100%;object-fit:contain;filter:drop-shadow(0 18px 30px rgba(0,0,30,.45))}
+.fin{display:flex;flex-direction:column;gap:10px;position:relative;z-index:6}
+.fin .btn{justify-content:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#111;padding:10px 18px;border-radius:999px;font-weight:800;z-index:80;display:none}
+.modal{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.8);display:none;place-items:center;padding:20px;color:#fff;text-align:center}
+.modal.on{display:grid}.modal img{max-height:70dvh;max-width:100%;border-radius:14px}
+.pick{display:grid;gap:8px;margin-top:10px}
+@media(max-width:860px){.hin{grid-template-columns:minmax(0,1fr)}.fan{order:-1;height:clamp(300px,74vw,420px)}.sc{width:clamp(96px,27vw,170px);padding:12px;border-radius:16px}.sc small{font-size:11px}.steps{grid-template-columns:minmax(0,1fr)}}
+/* polish pass: grain, orbs, live counter, parallax */
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+p,li{text-wrap:pretty}
+.hero{position:relative;overflow:hidden;isolation:isolate}
+.hero::before,.hero::after{content:"";position:absolute;z-index:-1;border-radius:50%;filter:blur(80px);pointer-events:none;will-change:transform}
+.hero::before{width:60vw;height:60vw;max-width:780px;max-height:780px;right:-14vw;top:-22vw;background:radial-gradient(circle,#7b5cff 0,rgba(123,92,255,0) 70%);animation:drift 18s ease-in-out infinite alternate}
+.hero::after{width:46vw;height:46vw;max-width:600px;max-height:600px;left:-16vw;bottom:-26vw;background:radial-gradient(circle,#00c2ff 0,rgba(0,194,255,0) 70%);opacity:.55;animation:drift 22s ease-in-out infinite alternate-reverse}
+@keyframes drift{to{transform:translate3d(-6vw,5vw,0) scale(1.12)}}
+.grain{position:fixed;inset:0;z-index:40;pointer-events:none;opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+#st .grain{position:absolute;z-index:4;opacity:.09}
+.login{box-shadow:0 0 0 1px rgba(255,255,255,.12),0 1px 2px -1px rgba(0,0,40,.2),0 24px 48px -24px rgba(0,0,40,.55)}
+.chip{transition:background-color .15s ease-out,color .15s ease-out,transform .15s ease-out}.chip:active{transform:scale(.96)}
+@media(hover:hover){.b1:hover{background:#e6ff7a}.b2:hover{background:rgba(255,255,255,.1)}.chip:not(.on):hover{background:rgba(255,255,255,.24)}}
+.btn{transition:transform .15s ease-out,background-color .15s ease-out}
+.fan{perspective:1100px}.fanin{position:absolute;inset:0;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transform-style:preserve-3d;transition:transform .6s cubic-bezier(.2,0,0,1)}
+.sc{box-shadow:0 0 0 1px rgba(0,0,0,.06),0 2px 4px rgba(0,0,40,.12),0 40px 70px -24px rgba(0,0,50,.6)}
+.live{display:flex;flex-direction:column;gap:2px}
+.live b{font:900 clamp(40px,6vw,64px)/1 Unbounded,sans-serif;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--lime)}
+.live span{font-weight:700;opacity:.9}.live small{font-size:14px;opacity:.75;font-variant-numeric:tabular-nums}
+.live .now{display:inline-flex;align-items:center;gap:8px;margin-top:10px;font-weight:700;font-size:14px;background:rgba(255,255,255,.12);border-radius:999px;padding:6px 12px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.live .now::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--lime);animation:pulse 1s ease-in-out infinite alternate}
+@keyframes pulse{to{opacity:.3;transform:scale(.7)}}
+.sl .orb{position:absolute;width:120%;aspect-ratio:1;border-radius:50%;filter:blur(60px);opacity:.55;pointer-events:none;left:-10%;top:-40%;animation:orb 14s ease-in-out infinite alternate}
+.sl>*:not(.orb):not(svg){position:relative}
+@keyframes orb{to{transform:translate3d(8%,26%,0) scale(.9)}}
+.frame{box-shadow:0 0 0 1px rgba(255,255,255,.06),0 50px 100px -30px rgba(0,0,0,.8)}
+.pg i{height:3px;border-radius:3px}
+.k{letter-spacing:.01em}
+@media(prefers-reduced-motion:reduce){.hero::before,.hero::after,.sl .orb,.live .now::before{animation:none}.fanin{transition:none}}
+/* redesign: shader bg, phone, ticker, bento */
+#bg{position:absolute;inset:0;width:100%;height:100%;z-index:-2;display:block}
+.hero{background:#1c22c9}
+.hero::before,.hero::after{display:none}
+.phone{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-4deg);width:clamp(240px,24vw,330px);aspect-ratio:9/18.5;border-radius:46px;padding:9px;background:linear-gradient(145deg,#2a2a33,#0b0b10 40%);box-shadow:0 0 0 1px rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.08),0 50px 90px -30px rgba(0,0,40,.85),0 20px 40px -20px rgba(0,0,30,.6)}
+.scr{position:relative;width:100%;height:100%;border-radius:37px;overflow:hidden;background:#121218}
+.mpg{position:absolute;top:14px;left:14px;right:14px;display:flex;gap:4px;z-index:3}
+.mpg i{flex:1;height:3px;border-radius:3px;background:rgba(127,127,127,.4);overflow:hidden;position:relative}
+.mpg i::after{content:"";position:absolute;inset:0;background:currentColor;color:#fff;transform:scaleX(var(--p,0));transform-origin:left}
+.ms{position:absolute;inset:0;padding:44px 18px 22px;display:flex;flex-direction:column;justify-content:center;gap:8px;opacity:0;transform:scale(1.04);transition:opacity .5s cubic-bezier(.2,0,0,1),transform .7s cubic-bezier(.2,0,0,1)}
+.ms.on{opacity:1;transform:none}
+.ms small{font-weight:800;font-size:12px;opacity:.8}
+.ms .mb{font:900 clamp(36px,3.6vw,48px)/.95 Unbounded,sans-serif;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.ms .me{font-size:clamp(70px,7vw,96px);line-height:1}
+.ms span{font-weight:700;font-size:14px;line-height:1.3}
+.ms .mt{font:700 18px/1.1 Unbounded,sans-serif;letter-spacing:-.02em}
+.msp{display:flex;height:26px;border-radius:9px;overflow:hidden;margin-top:6px}
+.mrk{display:flex;flex-direction:column;gap:9px;margin-top:8px}.mrk p{margin:0;display:grid;grid-template-columns:18px 1fr;gap:2px 8px;font-weight:800;font-size:14px}.mrk em{font:900 15px Unbounded;font-style:normal;opacity:.45}
+.mrk i{grid-column:2;height:6px;border-radius:6px;background:#ff5a3c;transform:scaleX(var(--w));transform-origin:left}
+.mrk p+p i{background:#fff}
+.mclk svg,.bclk svg{width:100%;height:auto;display:block}
+.pill{position:absolute;z-index:3;font-weight:800;font-size:14px;background:#fff;color:#121218;border-radius:999px;padding:9px 14px;white-space:nowrap;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 12px 30px -10px rgba(0,0,40,.5);animation:fl 3.4s ease-in-out infinite alternate}
+.p1{left:4%;top:18%}.p2{right:2%;top:44%;animation-delay:-1.2s}.p3{left:8%;bottom:14%;animation-delay:-2.1s}
+@media(max-width:860px){.phone{width:clamp(190px,50vw,250px)}.fan{height:clamp(420px,110vw,540px)}.p1{left:0}.p3{left:2%}.p2{right:0}}
+@media(max-width:600px){.pill{font-size:12px;padding:7px 11px}.p3{display:none}.p1{left:0;top:8%}.p2{right:0;top:auto;bottom:10%}}
+.tick{background:#d7ff3a;color:#121218;overflow:hidden;padding:18px 0;border-block:1px solid rgba(0,0,0,.08)}
+.tr{display:flex;width:max-content;animation:tick 40s linear infinite}
+.tr span{font:700 clamp(20px,2.4vw,30px)/1 Unbounded,sans-serif;letter-spacing:-.02em;white-space:nowrap;padding-right:28px}
+.tr span::after{content:"✦";margin-left:28px;color:#2f3cff}
+@keyframes tick{to{transform:translateX(-50%)}}
+.bento{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(190px,auto);gap:14px;margin-top:28px}
+.bt{border-radius:28px;padding:22px;display:flex;flex-direction:column;gap:8px;position:relative;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.05),0 2px 4px rgba(0,0,0,.04);transition:transform .3s cubic-bezier(.2,0,0,1)}
+@media(hover:hover){.bt:hover{transform:translateY(-4px)}}
+.bt small{font-weight:800;font-size:13px;opacity:.75}
+.bt b{font:700 clamp(20px,2vw,26px)/1.1 Unbounded,sans-serif;letter-spacing:-.02em;text-wrap:balance}
+.bt .bn{font:900 clamp(36px,4vw,56px)/.95 Unbounded,sans-serif;letter-spacing:-.04em;margin-top:auto}
+.bt span{font-weight:600;font-size:15px;opacity:.85;text-wrap:pretty}
+.b-clock{grid-column:span 2;grid-row:span 2}.b-clock .bclk{flex:1;display:grid;place-items:center;padding:4% 14%}
+.b-wide{grid-column:span 2}
+.bw{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:auto}.bw span{font:700 clamp(28px,3.4vw,44px)/1.05 Unbounded,sans-serif;letter-spacing:-.03em;opacity:1}
+@media(max-width:860px){.bento{grid-template-columns:repeat(2,minmax(0,1fr))}.b-clock{grid-row:span 1}}
+@media(max-width:520px){.bento{grid-template-columns:minmax(0,1fr)}.b-clock,.b-wide{grid-column:auto}}
+@media(prefers-reduced-motion:reduce){.tr,.pill{animation:none}.ms{transition:none}}
+@media(prefers-reduced-motion:reduce){.sl .a{animation:none!important;opacity:1;transform:none}.rk .br,.wd i{transition:none}.spin{animation:none!important}}
+.login{margin-top:26px;background:rgba(10,10,60,.22);border-radius:24px;padding:20px}
+.lp{display:none}.lp.on{display:block}
+.login label{display:block;font-weight:800;margin-bottom:8px}
+.login input:not([type=checkbox]){flex:1 1 200px;min-height:48px;border-radius:14px;border:0;padding:0 16px;font:600 17px Manrope,sans-serif;color:#121218;background:#fff}
+.login input:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.chk{display:flex!important;gap:10px;align-items:center;font-weight:600!important;margin:14px 0 0}.chk input{width:20px;height:20px;accent-color:var(--lime)}.chk span{opacity:.7}
+.tiny{font-size:14px;opacity:.85;margin:14px 0 0}
+.lnk{background:none;border:0;color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:700;padding:6px 0;min-height:32px}
+.qrw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}.qrw p{margin:6px 0}
+#qr{background:#fff;border-radius:16px;padding:10px;width:184px;height:184px}#qr svg,#qr img{width:100%;height:100%;display:block}
+.lerr{display:none;margin:12px 0 0;background:var(--yel);color:#121218;border-radius:12px;padding:10px 14px;font-weight:700}.lerr.on{display:block}
+@media(max-width:520px){.qrw{grid-template-columns:minmax(0,1fr)}}
+.gs .sl .a{opacity:1;transform:none;animation:none!important}
+.sl.was{display:flex;z-index:0}.sl.on{z-index:1}
+.split-mask,.split-mask-mask{padding:.22em 0 .08em;margin:-.22em 0 -.08em}
+.sc{animation:fl 3.2s ease-in-out infinite alternate}.c2{animation-delay:-1.1s}.c3{animation-delay:-2s;animation-duration:3.8s}@keyframes fl{to{translate:0 -14px}}
+@media(prefers-reduced-motion:reduce){.sc{animation:none}}
+.spin{animation:rot 40s linear infinite;transform-origin:50% 50%}
+@keyframes rot{to{transform:rotate(360deg)}}
+/* ===== v4: dark editorial, resume-level ===== */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#05050a;--ink:#f2f0ea;--mut:#8b8a93;--card:#0d0d14;--line:rgba(255,255,255,.1)}
+html{background:#05050a}body{background:transparent;color:var(--ink)}
+::selection{background:var(--lime);color:#000}
+.mono{font:500 12px/1.4 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase}
+#bg{position:fixed;inset:0;width:100%;height:100vh;z-index:-2;display:block}
+#bg.nogl{background:radial-gradient(60% 60% at 70% 40%,#2f3cff66,transparent 70%),radial-gradient(50% 50% at 20% 80%,#7b5cff44,transparent 70%),#05050a}
+.g-page{position:fixed;inset:-50%;z-index:45;opacity:.06;animation:grain 1s steps(6) infinite}
+@keyframes grain{0%{transform:translate(0,0)}33%{transform:translate(-4%,3%)}66%{transform:translate(3%,-5%)}100%{transform:translate(-2%,2%)}}
+.loader{position:fixed;inset:0;z-index:100;background:#000;display:grid;place-items:center;clip-path:inset(0 0 0 0)}
+.ld-mono{display:flex;align-items:center;gap:.16em;font:200 clamp(64px,12vw,180px)/1 Unbounded,sans-serif;letter-spacing:-.04em;overflow:hidden;padding:.2em .05em}
+.ld-mono span{display:inline-block}.ld-dot{width:.16em;height:.16em;border-radius:50%;background:var(--lime);display:block}
+.ld-line{position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:var(--lime);transform:scaleX(0)}
+.c-dot,.c-ring{position:fixed;left:0;top:0;pointer-events:none;z-index:200;border-radius:50%;display:none}
+.has-cursor .c-dot,.has-cursor .c-ring{display:block}.has-cursor,.has-cursor a,.has-cursor button,.has-cursor label{cursor:none}
+.c-dot{width:6px;height:6px;margin:-3px 0 0 -3px;background:var(--lime)}
+.c-ring{width:40px;height:40px;margin:-20px 0 0 -20px;border:1px solid rgba(255,255,255,.5);transition:width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1),margin .35s cubic-bezier(.2,.8,.2,1),border-color .3s}
+.c-ring.big{width:64px;height:64px;margin:-32px 0 0 -32px;border-color:var(--lime)}
+#st .c-ring{display:none}
+.nav{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;align-items:center;gap:20px;padding:16px max(5vw,16px);background:linear-gradient(rgba(5,5,10,.8),rgba(5,5,10,0))}
+.logo{font:800 20px Unbounded,sans-serif;letter-spacing:-.03em}.logo i{font:500 10px 'JetBrains Mono',monospace;font-style:normal;color:var(--lime);vertical-align:super;margin-left:3px}
+.nav-m{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums}
+.nav-b{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 13px 'JetBrains Mono',monospace;transition:background-color .2s,color .2s,transform .15s}
+.nav-b:hover{background:var(--ink);color:#000}.nav-b:active{transform:scale(.96)}
+.hero{background:transparent!important;min-height:100svh;display:flex;align-items:center;padding-top:96px;overflow:visible}
+.h-eye{display:block;color:var(--lime);margin-bottom:18px}
+.hero h1{font:300 clamp(46px,6.6vw,104px)/.92 Unbounded,sans-serif;letter-spacing:-.045em;text-wrap:balance}
+.hero h1 .ch{display:inline-block;will-change:font-variation-settings}
+.scr-line{margin:22px 0 0;font:600 clamp(18px,1.6vw,22px)/1.3 Manrope,sans-serif;color:var(--ink)}.scr-line .mono{color:var(--lime);font-size:16px}
+.hero p.lead{color:var(--mut);opacity:1;margin:14px 0 26px;font-size:17px}
+.login{background:rgba(14,14,22,.72);box-shadow:0 0 0 1px rgba(255,255,255,.1),0 30px 60px -30px rgba(0,0,0,.8);border-radius:28px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.chip{background:rgba(255,255,255,.08)}.chip.on{background:var(--lime);color:#000}
+.b2{box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.lock{color:var(--mut)}.lock b{color:var(--ink)}
+.drop{border-color:var(--line)}
+.tick{transform:rotate(-1.5deg) scale(1.03);margin:40px 0 0;position:relative;z-index:2}
+.hs{position:relative;padding:clamp(60px,8vw,120px) 0;overflow:hidden}
+.hs-head{padding:0 max(5vw,16px);max-width:900px}.hs-head .mono{color:var(--lime)}.hs-head h2{font:300 clamp(34px,4.6vw,68px)/1 Unbounded,sans-serif;letter-spacing:-.04em;margin:14px 0 12px}.hs-head p{color:var(--mut);margin:0}
+.hs-track{display:flex;gap:22px;padding:44px max(5vw,16px) 10px;width:max-content;will-change:transform}
+.hc{flex:none;width:clamp(240px,23vw,320px);aspect-ratio:9/16;border-radius:30px;background:var(--c);color:var(--i);padding:24px;display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px -40px rgba(0,0,0,.9)}
+.hc::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 60% at 100% 0,rgba(255,255,255,.22),transparent 60%);pointer-events:none}
+.hc .mono{opacity:.75}.hc p{margin:auto 0 0;font-weight:600;font-size:15px;line-height:1.35}
+.hn{white-space:nowrap;font:200 clamp(48px,4.4vw,66px)/.9 Unbounded,sans-serif;letter-spacing:-.06em;margin-top:auto;font-variant-numeric:tabular-nums}.hn small{font-size:.4em;letter-spacing:-.02em;font-weight:500}
+.hsplit{display:flex;height:30px;border-radius:10px;overflow:hidden}.hsplit i:first-child{background:#121218}.hsplit i:last-child{flex:1;background:#2f3cff}
+.hrk{display:flex;flex-direction:column;gap:12px;margin-top:22px}.hrk p{margin:0;display:grid;grid-template-columns:22px 1fr;gap:4px 10px;font-weight:800;font-size:17px}.hrk em{font:200 20px Unbounded;font-style:normal;opacity:.6}.hrk i{grid-column:2;height:6px;border-radius:6px;background:#ff5a3c;transform:scaleX(var(--w));transform-origin:left}.hrk p+p i{background:#fff}
+.hclk{margin:auto 0 0}.hclk svg{width:100%;height:auto;display:block}
+.hc .hemo{width:62%;height:auto;margin:auto auto 0}
+.hws{display:flex;flex-direction:column;margin-top:auto}.hws span{font:600 clamp(28px,2.8vw,40px)/1.1 Unbounded,sans-serif;letter-spacing:-.04em}
+@media(max-width:760px){.hs-track{width:auto;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}.hc{scroll-snap-align:center;width:72vw}}
+.band{background:transparent}.band h2{font:300 clamp(30px,4vw,56px)/1 Unbounded,sans-serif;letter-spacing:-.04em}
+.steps li{background:rgba(14,14,22,.72);border:0;box-shadow:0 0 0 1px rgba(255,255,255,.08);border-radius:24px}
+.steps li::before{background:transparent;color:var(--lime);font:200 44px/1 Unbounded;width:auto;height:auto;display:block;margin-bottom:18px}
+kbd{background:rgba(255,255,255,.08);color:var(--ink)}
+.note{color:var(--mut)}
+footer{color:var(--mut);border-top:1px solid var(--line)}
+.emj{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;object-fit:contain}
+.pill{display:inline-flex;align-items:center;gap:6px}.pill .emj{width:18px;height:18px}
+.ms .me{width:46%;height:auto;align-self:flex-start}
+@media(prefers-reduced-motion:reduce){.g-page{animation:none}.loader{display:none}}
+@media(max-width:860px){.hero{min-height:auto;padding-top:80px}.hero h1{font-size:clamp(40px,11vw,64px)}}
+
+/* stories v4 */
+.sl .k{font:500 12px/1.4 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.sl .big{font-weight:200;letter-spacing:-.065em}
+.sl h3{font:500 clamp(22px,6.4cqw,30px)/1.12 Unbounded,sans-serif;letter-spacing:-.03em}
+.sl p{font-size:15px;line-height:1.45}
+.sfoot{position:absolute;left:26px;right:26px;bottom:18px;display:flex;justify-content:space-between;opacity:.5;z-index:2;font-size:11px}
+.sl{padding-bottom:48px}
+.sl .orb{opacity:.75;filter:blur(50px)}
+.sl::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 50% at 100% 0,rgba(255,255,255,.18),transparent 60%)}
+.emo .emb{width:clamp(110px,40cqw,170px);height:auto;filter:drop-shadow(0 20px 30px rgba(0,0,0,.25))}
+.er .emj{width:30px;height:30px}
+.er span{background:rgba(0,0,0,.08);border-radius:16px;padding:8px 12px}
+.facts div{border-radius:18px}.facts b{font-weight:300;letter-spacing:-.05em;font-size:30px}
+.split{border-radius:16px;font-family:'JetBrains Mono',monospace;font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.rk .n{font-weight:200;opacity:.6}.rk .v{font-family:'JetBrains Mono',monospace;font-weight:500;font-size:14px}
+.ws span{font-weight:600}
+.frame{border-radius:clamp(0px,calc((100vw - 520px)*9),30px)}
+#st{background:radial-gradient(60% 60% at 50% 40%,#1a1f6b,#05050a 70%)}
+.nav-b,.btn{will-change:transform}
+#st{z-index:90}
+.sl>.sfoot{position:absolute}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="grain g-page" aria-hidden="true"></div>
+<div class="loader" id="loader" aria-hidden="true"><div class="ld-mono"><span>tg</span><i class="ld-dot"></i><span id="ldY">26</span></div><i class="ld-line"></i></div>
+<div class="c-dot" id="cDot" aria-hidden="true"></div><div class="c-ring" id="cRing" aria-hidden="true"></div>
+<nav class="nav"><span class="logo">wrapped<i>tg</i></span><span class="nav-m mono" id="navClock"></span><button class="nav-b" id="navDemo">Демо</button></nav>
+<header class="hero">
+ <div class="hin">
+  <div>
+   <span class="mono h-eye">Підсумки року · Telegram</span>
+   <h1 id="h1">Твій рік у Telegram, як сторіс</h1>
+   <p class="scr-line"><span class="mono">→</span> <span id="scr">Скільки ти написав</span></p>
+   <p class="lead">Увійди через Telegram, і браузер за хвилину збере дванадцять сторіс про твій рік: з ким ти говорив, коли не спиш і яке емодзі вже стало твоїм підписом.</p>
+   <div class="login" id="login">
+    <div class="lp" data-s="start">
+     <div class="row" id="yrs"></div>
+     <label class="chk"><input type="checkbox" id="grp"> Рахувати ще й групи <span>(довше)</span></label>
+     <div class="row" style="margin-top:16px">
+      <button class="btn b1" id="qrBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3M21 14v7h-7"/></svg>Увійти за QR-кодом</button>
+      <button class="btn b2" id="phBtn">За номером телефону</button>
+     </div>
+     <p class="tiny"><button class="lnk" id="demoBtn">Подивитись демо</button> · <button class="lnk" id="pickBtn">Завантажити експорт вручну</button></p>
+    </div>
+    <div class="lp" data-s="qr"><div class="qrw"><div id="qr"><svg viewBox="0 0 10 10"><text x="5" y="5.6" font-size="1.3" text-anchor="middle" fill="#666" font-family="Manrope">Генерую код…</text></svg></div><div><b>Відскануй телефоном</b><p>Telegram → Налаштування → Пристрої → <b>Підключити пристрій</b>, і наведи камеру на код.</p><button class="lnk" id="qrToPh">Немає другого пристрою? Увійти за номером</button></div></div></div>
+    <form class="lp" data-s="phone"><label for="inPh">Номер телефону</label><div class="row"><input id="inPh" type="tel" inputmode="tel" autocomplete="tel" placeholder="+380 …" required><button class="btn b1">Далі</button></div></form>
+    <form class="lp" data-s="code"><label for="inCode">Код із Telegram</label><p class="tiny" style="margin:0 0 8px">Прийде в чат «Telegram» у тебе на телефоні. Telegram попереджає нікому його не давати, і це правильно: тут він іде напряму з твого браузера в Telegram, без посередників.</p><div class="row"><input id="inCode" inputmode="numeric" autocomplete="one-time-code" placeholder="12345" required><button class="btn b1">Увійти</button></div></form>
+    <form class="lp" data-s="pass"><label for="inPass">Хмарний пароль (двоетапна перевірка)</label><p class="tiny" id="hint" style="margin:0 0 8px"></p><div class="row"><input id="inPass" type="password" autocomplete="current-password" required><button class="btn b1">Увійти</button></div></form>
+    <div class="lp" data-s="wait"><p id="waitT" style="margin:0;font-weight:700">Підключаюсь до Telegram…</p></div>
+    <p class="lerr" id="lerr"></p>
+    <button class="lnk" id="cancel" hidden>Скасувати</button>
+   </div>
+   <input type="file" id="file" accept=".json,application/json" multiple hidden>
+   <div class="drop" id="drop" hidden>Перетягни сюди файл <b>result.json</b> з експорту Telegram Desktop або обери його кнопкою вище.</div>
+   <div class="prog" id="prog"><p id="progT" style="margin:0 0 8px;font-weight:700">Читаю…</p><div class="pbar"><i id="progB"></i></div></div>
+   <div class="err" id="err"></div>
+   <div class="ready" id="ready"></div>
+   <div class="lock"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span><b>Твої переписки нікуди не йдуть.</b> Браузер говорить напряму з серверами Telegram і рахує все сам. У сайту немає бекенду, а сесія живе тільки в цій вкладці й закривається одразу після підрахунку.</span></div>
+  </div>
+  <div class="fan" aria-hidden="true" id="fan"><div class="fanin" id="fanin">
+   <div class="phone" id="phone"><div class="scr">
+    <div class="mpg"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="ms on" style="background:#d7ff3a;color:#121218"><small>Ти написав у 2026</small><b class="mb">48 213</b><span>повідомлень. А отримав 51 980.</span><div class="msp"><i style="width:48%;background:#121218"></i><i style="flex:1;background:#2f3cff"></i></div></div>
+    <div class="ms" style="background:#121218;color:#fff"><small>Твої люди</small><span class="mt">Найбільше в особистих</span><div class="mrk"><p><em>1</em>Оля<i style="--w:1"></i></p><p><em>2</em>Мама<i style="--w:.55"></i></p><p><em>3</em>Макс<i style="--w:.34"></i></p><p><em>4</em>Дмитро<i style="--w:.2"></i></p></div></div>
+    <div class="ms" style="background:#16133d;color:#fff"><small>Твій добовий ритм</small><span class="mt">Найчастіше о <em style="color:#d7ff3a;font-style:normal">23:00</em></span><div class="mclk" id="mclk"></div></div>
+    <div class="ms" style="background:#ffd23f;color:#121218"><small>Емодзі року</small><img class="emj me" src="e/1f602.png" alt="😂"><span>1 708 разів. Це вже підпис.</span></div>
+    <div class="ms" style="background:#121218;color:#fff"><small>Твій типаж</small><b class="mb" style="color:#d7ff3a;font-size:32px">Нічна сова</b><span>Кожне 4-те повідомлення після півночі.</span></div>
+   </div></div>
+   <span class="pill p1"><img class="emj" src="e/1f525.png" alt="">55 днів поспіль</span><span class="pill p2"><img class="emj" src="e/1f399-fe0f.png" alt="">368 хв голосових</span><span class="pill p3"><img class="emj" src="e/26a1.png" alt="">відповідаєш за 1 хв</span>
+  </div></div>
+ </div>
+</header>
+<div class="tick" aria-hidden="true"><div class="tr" id="tr"></div></div>
+<section class="hs" id="hs">
+ <div class="hs-head"><span class="mono">01 · що всередині</span><h2>Дванадцять сторіс про твій рік</h2><p>Кожна рахується з твоїх переписок. Жодних шаблонів і вигаданих цифр.</p></div>
+ <div class="hs-track" id="hsTrack">
+  <article class="hc" style="--c:#d7ff3a;--i:#121218"><span class="mono">Всього</span><b class="hn">48 213</b><p>повідомлень за рік. І скільки це сторінок книжки.</p><div class="hsplit"><i style="width:48%"></i><i></i></div></article>
+  <article class="hc" style="--c:#121218;--i:#fff"><span class="mono">Твої люди</span><div class="hrk"><p><em>1</em>Оля<i style="--w:1"></i></p><p><em>2</em>Мама<i style="--w:.55"></i></p><p><em>3</em>Макс<i style="--w:.34"></i></p><p><em>4</em>Дмитро<i style="--w:.2"></i></p><p><em>5</em>Аня<i style="--w:.12"></i></p></div><p>Топ-5 співрозмовників року.</p></article>
+  <article class="hc" style="--c:#ff5a3c;--i:#121218"><span class="mono">Людина року</span><b class="hn">Оля</b><p>9 215 повідомлень на двох і 55 днів поспіль без перерви.</p></article>
+  <article class="hc" style="--c:#16133d;--i:#fff"><span class="mono">Добовий ритм</span><div class="hclk" id="hclk"></div><p>О котрій ти насправді не спиш.</p></article>
+  <article class="hc" style="--c:#ffd23f;--i:#121218"><span class="mono">Емодзі року</span><img class="emj hemo" src="e/1f602.png" alt="😂"><p>1 708 разів. Це вже не емодзі, це підпис.</p></article>
+  <article class="hc" style="--c:#c7b6ff;--i:#121218"><span class="mono">Голосові</span><b class="hn">368<small> хв</small></b><p>голосових і кружечків. Як 105 пісень підряд.</p></article>
+  <article class="hc" style="--c:#2f3cff;--i:#fff"><span class="mono">Твої слова</span><div class="hws"><span style="color:#d7ff3a">завтра</span><span>кайф</span><span>серіал</span><span>дивись</span></div><p>Те, що ти повторюєш найчастіше.</p></article>
+  <article class="hc" style="--c:#0b0b10;--i:#fff"><span class="mono">Типаж</span><b class="hn" style="color:#d7ff3a;font-size:clamp(34px,3.2vw,46px)">Нічна сова</b><p>Або Блискавка, Голос епохи, Марафонець. Хто ти?</p></article>
+ </div>
+</section>
+<section class="band"><div class="wrap">
+ <h2>Як це працює</h2>
+ <ol class="steps">
+  <li><b>Входиш через Telegram</b><p>Найпростіше за QR-кодом: на телефоні <kbd>Налаштування</kbd> → <kbd>Пристрої</kbd> → <kbd>Підключити пристрій</kbd>. Або за номером і кодом, як у будь-якому новому клієнті.</p></li>
+  <li><b>Браузер читає особисті чати</b><p>Тільки повідомлення за вибраний рік і тільки з твого боку екрана. Нічого не надсилається, не видаляється і не зберігається.</p></li>
+  <li><b>Гортаєш сторіс і виходиш</b><p>Після підрахунку сесія завершується сама. У списку пристроїв Telegram на хвилину зʼявиться «Telegram Wrapped», а потім зникне.</p></li>
+ </ol>
+ <p class="note">Якщо великий акаунт, читання займе кілька хвилин: Telegram віддає історію порціями по 100 повідомлень. Не хочеш входити? Зроби експорт у Telegram Desktop (<kbd>Налаштування</kbd> → <kbd>Розширені</kbd> → <kbd>Експорт даних</kbd>, тільки особисті чати, без медіа, формат JSON) і завантаж <kbd>result.json</kbd> вручну.</p>
+</div></section>
+<footer>Неофіційний фан-проєкт, не повʼязаний із Telegram. Без бекенду, без аналітики, без куків.</footer>
+
+<div id="st" role="dialog" aria-label="Підсумки року">
+ <button class="nav p" id="navP" aria-label="Назад"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+ <div class="frame" id="frame">
+  <div class="top"><div class="pg" id="pg"></div><div class="tb"><span id="tbT">Telegram Wrapped</span><button class="x" id="close" aria-label="Закрити"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+  <div id="slides"></div><div class="grain"></div>
+  <div class="tap l" id="tapL"></div><div class="tap r" id="tapR"></div>
+ </div>
+ <button class="nav n" id="navN" aria-label="Далі"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+</div>
+<div class="grain"></div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div><img id="mImg" alt="Картка-підсумок"><p>Затисни картинку (або клік правою кнопкою), щоб зберегти.</p><button class="btn b1" id="mClose">Готово</button></div></div>
+
+<script src="gram.js"></script>
+<script type="text/plain" id="wk">
+const STOP=new Set('який яка яке які цей ця це ці той та те ті там тут коли тоді тому щоб якщо треба можна буде було була були бути його її їх ним нею мене тебе тобі мені собі себе вона воно вони мною тобою нас вас нам вам ваш наш свій своя своє свої дуже просто теж також тільки вже ще навіть після перед через біля поки зараз зовсім нічого щось хтось кого чого чому чим який будь ніби наче лише кожен кожна якось може могу мабуть давай давайте добре окей ладно тоже только уже есть было была были быть будет этот эта это эти того тому чтобы если когда тогда тебя тебе меня мной себя себе она оно они него неё нее него ними нами вами наш ваш свой очень просто тоже также ещё даже после перед через пока сейчас ничего что-то кто-то кого чего почему чем какой какая какие может можно надо нужно ладно хорошо вообще короче типа http https www'.split(' '));
+const EMO=/\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*/gu;
+const WRD=/[\p{L}'’ʼ-]{4,}/gu;
+const post=o=>postMessage(o);
+const flat=t=>typeof t==='string'?t:Array.isArray(t)?t.map(x=>typeof x==='string'?x:(x&&x.type!=='link'&&x.type!=='text_link'&&x.type!=='url'?x.text||'':'')).join(''):'';
+const chatsOf=d=>d&&d.chats&&Array.isArray(d.chats.list)?d.chats.list:(d&&Array.isArray(d.messages)?[d]:[]);
+const A=()=>({sent:0,recv:0,days:{},hours:new Array(24).fill(0),wd:new Array(7).fill(0),chats:new Map(),gs:new Map(),voice:0,vsec:0,round:0,rsec:0,stk:0,stkE:{},emo:{},words:{},rep:[],night:0,chars:0,txt:0,longest:null,photo:0});
+const inc=(o,k,n=1)=>{o[k]=(o[k]||0)+n};
+const med=a=>{if(!a.length)return null;const b=a.slice().sort((x,y)=>x-y);return b[b.length>>1]};
+const dn=k=>Date.UTC(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10))/864e5;
+const streak=set=>{const d=[...set].map(dn).sort((a,b)=>a-b);let best=0,cur=0,end=null,bestEnd=null;for(let i=0;i<d.length;i++){cur=i&&d[i]-d[i-1]===1?cur+1:1;if(cur>best){best=cur;bestEnd=d[i]}}return best};
+const top=(o,n)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,n);
+onmessage=async e=>{try{
+ const {files,data,meId}=e.data;const docs=[];
+ if(data)docs.push(data);else for(let i=0;i<files.length;i++){
+  post({t:'p',s:'Читаю '+files[i].name+'…',p:.05+.4*i/files.length});
+  const txt=await files[i].text();
+  post({t:'p',s:'Розбираю '+(txt.length/1048576).toFixed(0)+' МБ JSON…',p:.1+.45*(i+.5)/files.length});
+  let d;try{d=JSON.parse(txt)}catch(x){post({t:'e',m:'Файл «'+files[i].name+'» '+(/^\s*\{/.test(txt)?'обірваний на середині. Схоже, Telegram ще не закінчив експорт: дочекайся вікна «Експорт завершено» і завантаж файл ще раз.':'не схожий на JSON. Потрібен result.json з експорту у форматі «Машинозчитуваний JSON».')});return}
+  docs.push(d)}
+ let me=meId||null,myName=null;
+ for(const d of docs){const pi=d&&d.personal_information;if(pi&&pi.user_id&&!me){me='user'+pi.user_id;myName=[pi.first_name,pi.last_name].filter(Boolean).join(' ')}}
+ const seen=new Set(),chats=[];
+ for(const d of docs)for(const c of chatsOf(d)){const key=(c.id||c.name)+'|'+(c.messages||[]).length;if(seen.has(key))continue;seen.add(key);chats.push(c)}
+ if(!chats.length){post({t:'e',m:'У файлі не знайшлося жодного чату. Перевір, що в експорті були вибрані особисті чати й формат JSON.'});return}
+ if(!me){const ppl=new Map();for(const c of chats){const inC=new Set();for(const m of c.messages||[]){if(m.type!=='message'||!m.from_id)continue;let p=ppl.get(m.from_id);if(!p){p={id:m.from_id,name:m.from||'Без імені',n:0,c:0};ppl.set(m.from_id,p)}p.n++;if(!inC.has(m.from_id)){inC.add(m.from_id);p.c++}}}
+  const arr=[...ppl.values()].sort((a,b)=>b.c-a.c||b.n-a.n);
+  if(chats.length>1&&arr[0]&&arr[0].c===chats.length&&(!arr[1]||arr[1].c<chats.length))me=arr[0].id;
+  else{post({t:'me',c:arr.slice(0,6).map(p=>({id:p.id,name:p.name,n:p.n}))});return}}
+ const acc={};const get=y=>acc[y]||(acc[y]=A());
+ let total=0;const all=chats.reduce((s,c)=>s+(c.messages||[]).length,0);let done=0;
+ for(const c of chats){
+  const ty=c.type||'personal_chat';
+  if(/channel|saved|bot/.test(ty))continue;
+  const personal=ty==='personal_chat',group=/group/.test(ty);
+  const nm=c.name||'Без імені';let prev=null,prevT=0;
+  for(const m of c.messages||[]){
+   if(++done%20000===0)post({t:'p',s:'Рахую повідомлення: '+done.toLocaleString('uk-UA'),p:.55+.4*done/all});
+   if(m.type!=='message'||!m.date)continue;
+   const s=m.date,y=s.slice(0,4),day=s.slice(0,10),h=+s.slice(11,13),ts=m.date_unixtime?+m.date_unixtime:Date.parse(s)/1000;
+   const wd=(new Date(Date.UTC(+y,+s.slice(5,7)-1,+s.slice(8,10))).getUTCDay()+6)%7;
+   const mine=m.from_id===me;total++;
+   let t=null,rd=null;
+   if(mine){t=flat(m.text);if(prev&&prev!==me&&ts-prevT<21600&&ts>=prevT)rd=ts-prevT}
+   for(const a of [get(y),get('all')]){
+    if(personal){let ce=a.chats.get(c.id||nm);if(!ce){ce={name:nm,sent:0,recv:0,days:new Set(),rep:[]};a.chats.set(c.id||nm,ce)}ce.days.add(day);if(mine)ce.sent++;else ce.recv++;if(rd!=null){ce.rep.push(rd);a.rep.push(rd)}}
+    if(!mine){a.recv++;continue}
+    a.sent++;a.hours[h]++;a.wd[wd]++;inc(a.days,day);if(h<5)a.night++;
+    if(group)a.gs.set(nm,(a.gs.get(nm)||0)+1);
+    const mt=m.media_type;
+    if(mt==='voice_message'){a.voice++;a.vsec+=m.duration_seconds||0}
+    else if(mt==='video_message'){a.round++;a.rsec+=m.duration_seconds||0}
+    else if(mt==='sticker'){a.stk++;if(m.sticker_emoji)inc(a.stkE,m.sticker_emoji)}
+    if(m.photo)a.photo++;
+    if(t){a.txt++;a.chars+=t.length;if(!a.longest||t.length>a.longest.n)a.longest={n:t.length,to:nm};
+     const em=t.match(EMO);if(em)for(const x of em)inc(a.emo,x);
+     const ws=t.toLowerCase().match(WRD);if(ws)for(let w of ws){w=w.replace(/^[-'’ʼ]+|[-'’ʼ]+$/g,'');if(w.length>3&&!STOP.has(w))inc(a.words,w)}}
+   }
+   prev=m.from_id;prevT=ts;
+  }}
+ post({t:'p',s:'Збираю підсумки…',p:.97});
+ const out={};
+ for(const [y,a] of Object.entries(acc)){
+  if(a.sent<1&&y!=='all')continue;
+  const people=[...a.chats.values()].map(c=>({name:c.name,sent:c.sent,recv:c.recv,tot:c.sent+c.recv,days:c.days.size,streak:streak(c.days),med:med(c.rep),nr:c.rep.length})).sort((p,q)=>q.tot-p.tot);
+  const bd=top(a.days,1)[0];const fast=people.filter(p=>p.nr>=15).sort((p,q)=>p.med-q.med)[0]||null;
+  const bestStreak=people.slice().sort((p,q)=>q.streak-p.streak)[0]||null;
+  const g=[...a.gs.entries()].sort((p,q)=>q[1]-p[1])[0];
+  out[y]={sent:a.sent,recv:a.recv,people:people.slice(0,5),nPeople:people.filter(p=>p.sent>0).length,activeDays:Object.keys(a.days).length,
+   bestDay:bd?{d:bd[0],n:bd[1]}:null,hours:a.hours,wd:a.wd,night:a.night,voice:a.voice,vsec:a.vsec,round:a.round,rsec:a.rsec,stk:a.stk,stkTop:top(a.stkE,1)[0]||null,
+   emo:top(a.emo,6),words:top(a.words,9).filter(w=>w[1]>=3),med:med(a.rep),nRep:a.rep.length,fast:fast&&{name:fast.name,med:fast.med},bestStreak:bestStreak&&{name:bestStreak.name,n:bestStreak.streak},
+   chars:a.chars,txt:a.txt,longest:a.longest,group:g?{name:g[0],n:g[1]}:null,emoN:Object.values(a.emo).reduce((s,v)=>s+v,0),photo:a.photo}}
+ if(!myName){outer:for(const c of chats)for(const m of c.messages||[])if(m.from_id===me&&m.from){myName=m.from;break outer}}
+ post({t:'done',me:myName||'',stats:out,total});
+}catch(x){post({t:'e',m:'Щось пішло не так під час підрахунку: '+(x&&x.message||x)})}};
+</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('uk-UA');
+const pl=(n,f)=>{n=Math.abs(Math.round(n));const a=n%10,b=n%100;return f[a===1&&b!==11?0:a>=2&&a<=4&&(b<10||b>=20)?1:2]};
+const MON=['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
+const WD=['Пн','Вт','Ср','Чт','Пт','Сб','Нд'],WDF=['понеділок','вівторок','середа','четвер','пʼятниця','субота','неділя'];
+const dur=s=>s==null?'—':s<60?Math.round(s)+'\u00a0с':s<3600?Math.floor(s/60)+'\u00a0хв'+(s%60>=1&&s<600?'\u00a0'+Math.round(s%60)+'\u00a0с':''):Math.floor(s/3600)+'\u00a0год\u00a0'+Math.round(s%3600/60)+'\u00a0хв';
+let files=null,RES=null,YEAR=null,dl=null;
+try{window.claude?.use?.('downloads')?.then(d=>dl=d,()=>{})}catch(e){}
+const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2200)};
+const showErr=m=>{const e=$('err');e.textContent=m;e.classList.add('on');$('prog').classList.remove('on')};
+const prog=(s,p)=>{$('prog').classList.add('on');$('progT').style.display='';$('progT').textContent=s;$('progB').style.width=Math.round(p*100)+'%'};
+
+function run(msg){
+ $('err').classList.remove('on');$('ready').classList.remove('on');prog('Готуюсь…',.02);
+ let w;try{w=new Worker(URL.createObjectURL(new Blob([$('wk').textContent],{type:'text/javascript'})))}catch(x){showErr('Браузер не дав запустити обчислення. Спробуй інший браузер.');return}
+ w.onmessage=e=>{const d=e.data;
+  if(d.t==='p')prog(d.s,d.p);
+  else if(d.t==='e'){showErr(d.m);w.terminate()}
+  else if(d.t==='me'){w.terminate();$('prog').classList.remove('on');askMe(d.c,msg)}
+  else if(d.t==='done'){w.terminate();prog('Готово',1);setTimeout(()=>$('prog').classList.remove('on'),400);ready(d,!!msg.data)}};
+ w.onerror=e=>{showErr('Не вистачило памʼяті або файл пошкоджений. Спробуй експорт без медіа або по одному чату.');w.terminate()};
+ w.postMessage(msg);
+}
+function askMe(c,msg){
+ const r=$('ready');r.innerHTML='<p><b>Хто з учасників ти?</b> У файлі немає твого профілю, тож підкажи.</p><div class="pick">'+c.map((p,i)=>`<button class="chip" data-i="${i}">${esc(p.name)} · ${fmt(p.n)} ${pl(p.n,['повідомлення','повідомлення','повідомлень'])}</button>`).join('')+'</div>';
+ r.classList.add('on');
+ r.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>run({...msg,meId:c[+b.dataset.i].id}));
+}
+function ready(d,isDemo){
+ RES=d;const ys=Object.keys(d.stats).filter(y=>y!=='all'&&d.stats[y].sent>=20).sort();
+ if(!ys.length&&!d.stats.all){showErr('Не знайшлося жодного твого повідомлення в особистих чатах чи групах.');return}
+ YEAR=ys.length?ys[ys.length-1]:'all';
+ const r=$('ready');
+ const draw=()=>{r.innerHTML=`<p><b>Знайдено ${fmt(d.total)} ${pl(d.total,['повідомлення','повідомлення','повідомлень'])}.</b> Обери період:</p><div class="row">${ys.slice(-6).map(y=>`<button class="chip${y===YEAR?' on':''}" data-y="${y}">${y}</button>`).join('')}<button class="chip${YEAR==='all'?' on':''}" data-y="all">Весь час</button></div><div class="row" style="margin-top:14px"><button class="btn b1" id="go">Дивитись підсумки</button></div>`;
+  r.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{YEAR=b.dataset.y;draw()});$('go').onclick=()=>openStories()};
+ draw();r.classList.add('on');
+ if(isDemo)openStories();
+}
+$('pickBtn').onclick=()=>{$('drop').hidden=false;$('file').click()};
+$('file').onchange=e=>{if(e.target.files.length){files=[...e.target.files];run({files})}e.target.value=''};
+const dr=$('drop');
+['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dr.classList.add('ov')}));
+['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||e.target===dr)dr.classList.remove('ov')}));
+document.addEventListener('drop',e=>{const f=[...(e.dataTransfer?.files||[])].filter(f=>/json$/i.test(f.name)||f.type.includes('json'));if(f.length){files=f;run({files})}else if(e.dataTransfer?.files?.length)showErr('Потрібен файл .json з експорту Telegram.')});
+
+/* ---------- demo data ---------- */
+function demo(){
+ let s=20261208;const R=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+ const pick=a=>a[Math.floor(R()*a.length)];
+ const P=['привіт','як ти?','ахаха 😂','го на каву завтра?','я вже виходжу','скинь фотку','дивись що знайшов','ну таке','добраніч 💤','сьогодні був капець день','окей, домовились 👍','я в метро, наберу','бачила це відео? 😂😂','хочу піцу 🍕','дедлайн горить 🔥','😂😂😂','ну ти даєш','погнали','серйозно?','кайф ❤️','вечором зідзвонимось','завтра о сьомій','не спиться','дивлюсь серіал, затягнуло','скільки можна 🙃','нормально, а ти?','дякую!','сорі, проспав','завтра точно встигну','кайф, дивись який захід сонця 🌅','лови посилання','купи хліба по дорозі','ахах, класика 😂','ну все, біжу','скучив ❤️','та ну, вигадуєш','взяв квитки 🎉','серіал просто вогонь 🔥','обідаємо?','кава чи чай?'];
+ const ppl=[['Оля',1,.92],['Мама',2,.7],['Макс',3,.55],['Дмитро',4,.35],['Аня Ковальчук',5,.3],['Тарас',6,.22],['Віка',7,.18],['Бро з роботи',8,.14],['Сусід Ігор',9,.05]];
+ const grp=[['Сімʼя 💛',20,.5,'private_group'],['Робота: дизайн',21,.6,'private_supergroup'],['Хата 14',22,.3,'private_group']];
+ const hw=[1,.6,.35,.2,.1,.1,.2,.6,1.2,1.6,1.8,1.9,2.2,2,1.8,1.7,1.8,2,2.3,2.6,2.9,3.2,3.4,2.4];const hs=hw.reduce((a,b)=>a+b);
+ const hour=()=>{let r=R()*hs;for(let i=0;i<24;i++){if((r-=hw[i])<0)return i}return 22};
+ const p2=n=>String(n).padStart(2,'0');let id=1;
+ const mk=(name,cid,w,type)=>{const msgs=[];const start=Date.UTC(2025,5,1),end=Date.UTC(2026,11,8);
+  for(let d=start;d<end;d+=864e5){const yrBoost=d>=Date.UTC(2026,0,1)?1:.5;if(R()>w*yrBoost)continue;const bursts=1+Math.floor(R()*(w*4));
+   for(let b=0;b<bursts;b++){let t=d/1000+hour()*3600+Math.floor(R()*3600);const n=2+Math.floor(R()*(type?14:22)*w);let who=R()<.5;
+    for(let i=0;i<n;i++){t+=Math.floor(R()*(R()<.7?90:900))+5;if(R()<.45)who=!who;const from=who?'user1':(type?'user'+(100+Math.floor(R()*5)):'user'+(100+cid));
+     const dt=new Date(t*1000);const ds=`${dt.getUTCFullYear()}-${p2(dt.getUTCMonth()+1)}-${p2(dt.getUTCDate())}T${p2(dt.getUTCHours())}:${p2(dt.getUTCMinutes())}:${p2(dt.getUTCSeconds())}`;
+     const m={id:id++,type:'message',date:ds,date_unixtime:String(t),from:who?'Misha':name,from_id:from,text:''};const r=R();
+     if(r<.05){m.media_type='voice_message';m.duration_seconds=3+Math.floor(R()*R()*120)}else if(r<.065){m.media_type='video_message';m.duration_seconds=5+Math.floor(R()*50)}
+     else if(r<.11){m.media_type='sticker';m.sticker_emoji=pick(['😂','❤️','🔥','👍','😭','🥰'])}else if(r<.13){m.photo='(File not included)';m.text=R()<.5?'':pick(P)}
+     else m.text=R()<.08?[pick(P)+' ',{type:'link',text:'https://example.com'}]:pick(P);
+     msgs.push(m)}}}
+  return{name,type:type||'personal_chat',id:cid,messages:msgs}};
+ return{about:'demo',personal_information:{user_id:1,first_name:'Misha'},chats:{list:[...ppl.map(p=>mk(p[0],p[1],p[2])),...grp.map(g=>mk(g[0],g[1],g[2],g[3]))]}};
+}
+$('demoBtn').onclick=()=>{files=null;run({data:demo()});};
+
+/* ---------- stories ---------- */
+const arche=s=>{const msgs=Math.max(s.sent,1);const L=[
+ {k:s.night/msgs/.12,t:'Нічна сова',d:'Найкращі розмови в тебе починаються, коли всі вже сплять. Кожне '+Math.max(2,Math.round(msgs/Math.max(s.night,1)))+'-те твоє повідомлення написане між північчю і пʼятою ранку.'},
+ {k:(s.voice+s.round)/msgs/.06,t:'Голос епохи',d:'Навіщо друкувати, якщо можна сказати. Твої голосові та кружечки разом тривають '+dur(s.vsec+s.rsec)+'.'},
+ {k:s.med?90/s.med:0,t:'Блискавка',d:'Відповідаєш швидше, ніж співрозмовник встигає заблокувати телефон. Медіана: '+dur(s.med)+'.'},
+ {k:s.emoN/msgs/.3,t:'Емодзі-художник',d:'Слова для слабких. У твоїх повідомленнях '+fmt(s.emoN)+' емодзі, і кожне на своєму місці.'},
+ {k:(s.chars/Math.max(s.txt,1))/45,t:'Письменник',d:'Поки інші пишуть «ок», ти пишеш абзаци. В середньому '+Math.round(s.chars/Math.max(s.txt,1))+' символів на повідомлення.'},
+ {k:(s.bestStreak?.n||0)/45,t:'Марафонець',d:'Ти не зникаєш. З '+(s.bestStreak?.name||'')+' ви писали одне одному '+(s.bestStreak?.n||0)+' '+pl(s.bestStreak?.n||0,['день','дні','днів'])+' поспіль.'},
+ {k:.8,t:'Душа компанії',d:'Ти на звʼязку з усіма й для всіх. Цього року ти писав '+fmt(s.nPeople)+' '+pl(s.nPeople,['людині','людям','людям'])+' в особисті.'}];
+ return L.sort((a,b)=>b.k-a.k)[0]};
+const clock=h=>{const mx=Math.max(...h,1);let o='';for(let i=0;i<24;i++){const a=(i/24)*Math.PI*2-Math.PI/2,r0=58,r1=58+62*h[i]/mx;const x0=100+r0*Math.cos(a),y0=100+r0*Math.sin(a),x1=100+r1*Math.cos(a),y1=100+r1*Math.sin(a);o+=`<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${h[i]===mx?'#d7ff3a':'#c7b6ff'}" stroke-width="7" stroke-linecap="round" opacity="${h[i]===mx?1:.35+.65*h[i]/mx}"/>`}
+ return `<svg viewBox="-20 -20 240 240">${o}${[0,6,12,18].map(i=>{const a=i/24*Math.PI*2-Math.PI/2;return`<text x="${100+40*Math.cos(a)}" y="${104+40*Math.sin(a)}" fill="#fff" opacity=".6" font-size="11" font-weight="800" text-anchor="middle" font-family="Manrope">${i}</text>`}).join('')}</svg>`};
+const wave=n=>{let o='',x=0;for(let i=0;i<48;i++){const h=8+Math.abs(Math.sin(i*1.7+n)*Math.cos(i*.37))*84;o+=`<rect x="${i*8.4}" y="${50-h/2}" width="5" height="${h}" rx="2.5" fill="#d7ff3a" opacity="${i<34?1:.3}"/>`}return`<svg viewBox="0 0 400 100">${o}</svg>`};
+const rings=`<svg viewBox="0 0 300 300" style="position:absolute;right:-90px;bottom:-60px;width:110%;opacity:.9;pointer-events:none"><g class="spin">${[140,112,84,56].map((r,i)=>`<circle cx="150" cy="150" r="${r}" fill="none" stroke="${['#d7ff3a','#fff','#ff5a3c','#c7b6ff'][i]}" stroke-width="${i?3:16}" stroke-dasharray="${i%2?'4 10':'none'}" opacity="${i?.5:1}"/>`).join('')}</g></svg>`;
+
+function slides(s,yl,name){
+ const L=[];const yr=yl==='all'?'за весь час':'у '+yl;const tot=s.sent+s.recv;
+ L.push({bg:'#2f3cff',fg:'#fff',h:`${rings}<div class="grow"><div class="k a">${name?esc(name)+', привіт':'Привіт'}</div><div class="big a" style="font-size:clamp(70px,28cqw,140px)">${yl==='all'?'Усе':esc(yl)}</div><h3 class="a">Ось яким був твій ${yl==='all'?'Telegram за весь час':'рік у Telegram'}.</h3></div><p class="a" style="opacity:.8">Тапни праворуч, щоб гортати</p>`});
+ const pages=Math.max(1,Math.round(s.chars/1800));
+ L.push({bg:'#d7ff3a',fg:'#121218',h:`<div class="grow"><div class="k a">Ти написав ${yr}</div><div class="big a" data-n="${s.sent}">0</div><h3 class="a">${pl(s.sent,['повідомлення','повідомлення','повідомлень'])}. А отримав ${fmt(s.recv)}.</h3>
+  <div class="split a"><div style="background:#121218;color:#d7ff3a;width:${Math.max(18,s.sent/tot*100)}%">ти ${Math.round(s.sent/tot*100)}%</div><div style="background:#2f3cff;color:#fff;flex:1">тобі ${Math.round(s.recv/tot*100)}%</div></div>
+  <p class="a">Якби надрукувати все, що ти написав, вийшла б книжка на <b>${fmt(pages)} ${pl(pages,['сторінку','сторінки','сторінок'])}</b>. В середньому ${fmt(s.sent/Math.max(s.activeDays,1))} повідомлень у день, коли ти онлайн.</p></div>`});
+ if(s.people.length){const mx=s.people[0].tot;
+  L.push({bg:'#121218',fg:'#fff',h:`<div class="k a">Твої люди ${yr}</div><h3 class="a" style="margin-bottom:22px">Найбільше повідомлень в особистих</h3><div class="grow" style="justify-content:flex-start">${s.people.map((p,i)=>`<div class="rk a" style="color:${i?'#fff':'#ff5a3c'}"><span class="n">${i+1}</span><span class="nm" style="color:#fff">${esc(p.name)}</span><span class="v">${fmt(p.tot)}</span><i class="br" style="--w:${(p.tot/mx).toFixed(3)}"></i></div>`).join('')}</div>${s.group?`<p class="a" style="opacity:.75">А в групах найгучніше ти був у «${esc(s.group.name)}»: ${fmt(s.group.n)} ${pl(s.group.n,['повідомлення','повідомлення','повідомлень'])}.</p>`:''}`});
+  const p=s.people[0],you=Math.round(p.sent/Math.max(p.tot,1)*100);
+  L.push({bg:'#ff5a3c',fg:'#121218',h:`<div class="grow"><div class="k a">Людина року</div><div class="big a" style="font-size:clamp(40px,14cqw,72px);overflow-wrap:anywhere">${esc(p.name)}</div><h3 class="a">${fmt(p.tot)} ${pl(p.tot,['повідомлення','повідомлення','повідомлень'])} на двох.</h3>
+   <div class="split a"><div style="background:#121218;color:#fff;width:${Math.max(22,you)}%">ти ${you}%</div><div style="background:#fff;color:#121218;flex:1">${esc(p.name.split(' ')[0])} ${100-you}%</div></div>
+   <div class="facts a"><div><b>${fmt(p.days)}</b><span>${pl(p.days,['день','дні','днів'])} на звʼязку</span></div><div><b>${fmt(p.streak)}</b><span>${pl(p.streak,['день','дні','днів'])} поспіль без перерви</span></div></div>
+   <p class="a">${you>58?'Схоже, ти пишеш більше. Але хто рахує.':you<42?'Тобі пишуть більше, ніж ти. Тебе тут явно люблять.':'Ідеальний баланс: ви пишете одне одному порівну.'}</p></div>`})}
+ const ph=s.hours.indexOf(Math.max(...s.hours)),nightShare=s.night/Math.max(s.sent,1),morn=s.hours.slice(5,10).reduce((a,b)=>a+b,0)/Math.max(s.sent,1);
+ L.push({bg:'#16133d',fg:'#fff',h:`<div class="k a">Твій добовий ритм</div><h3 class="a">Найчастіше ти пишеш о <span style="color:#d7ff3a">${String(ph).padStart(2,'0')}:00</span></h3><div class="grow svgw a" style="padding:0 6%">${clock(s.hours)}</div><p class="a">${nightShare>.1?`Ти справжня нічна сова: ${Math.round(nightShare*100)}% повідомлень після півночі.`:morn>.18?'Ранній птах: поки інші сплять, ти вже на звʼязку.':ph>=18?'Вечір твій: після роботи починається справжнє життя.':'Денний ритм: пишеш, коли світло і люди не сплять.'}</p>`});
+ if(s.bestDay){const [y,m,d]=s.bestDay.d.split('-').map(Number);const wmx=Math.max(...s.wd,1),wi=s.wd.indexOf(wmx);const dw=(new Date(Date.UTC(y,m-1,d)).getUTCDay()+6)%7;
+  L.push({bg:'#c7b6ff',fg:'#121218',h:`<div class="grow"><div class="k a">Найгарячіший день</div><div class="big a" style="font-size:clamp(48px,17cqw,84px)">${d} ${MON[m-1]}</div><h3 class="a">${WDF[dw]}${yl==='all'?', '+y:''}: ${fmt(s.bestDay.n)} твоїх ${pl(s.bestDay.n,['повідомлення','повідомлення','повідомлень'])} за день.</h3><p class="a">Що тоді сталося? Ти точно памʼятаєш.</p>
+   <div class="wd a" style="margin-top:18px">${s.wd.map((v,i)=>`<div><i class="${i===wi?'m':''}" data-h="${(v/wmx*100).toFixed(1)}"></i>${WD[i]}</div>`).join('')}</div><p class="a" style="font-weight:700">Найбалакучіший день тижня: ${WDF[wi]}.</p></div>`})}
+ if(s.voice+s.round>=3){const mins=(s.vsec+s.rsec)/60,songs=Math.max(1,Math.round(mins/3.5));
+  L.push({bg:'#121218',fg:'#fff',h:`<div class="grow"><div class="k a">Голосом</div><div class="big a" style="color:#d7ff3a" data-n="${Math.round(mins)}">0</div><h3 class="a">${pl(mins,['хвилина','хвилини','хвилин'])} голосових і кружечків</h3><div class="svgw a">${wave(s.voice%7)}</div>
+   <div class="facts a"><div style="background:rgba(255,255,255,.08)"><b>${fmt(s.voice)}</b><span>${pl(s.voice,['голосове','голосові','голосових'])}</span></div><div style="background:rgba(255,255,255,.08)"><b>${fmt(s.round)}</b><span>${pl(s.round,['кружечок','кружечки','кружечків'])}</span></div></div><p class="a">Це як ${fmt(songs)} ${pl(songs,['пісня','пісні','пісень'])} підряд, тільки з твоїм голосом.</p></div>`})}
+ if(s.emo.length){const [e0,n0]=s.emo[0];
+  L.push({bg:'#ffd23f',fg:'#121218',h:`<div class="grow"><div class="k a">Твоє емодзі року</div><div class="emo a">${emi(e0,"emb")}</div><h3 class="a">${fmt(n0)} ${pl(n0,['раз','рази','разів'])}. Це вже не емодзі, це підпис.</h3><div class="er a">${s.emo.slice(1,6).map(([e,n])=>`<span>${emi(e)}<small>${fmt(n)}</small></span>`).join('')}</div>${s.stk?`<p class="a">А ще ${fmt(s.stk)} ${pl(s.stk,['стікер','стікери','стікерів'])}${s.stkTop?`, найчастіше з ${emi(s.stkTop[0])}`:''}.</p>`:''}</div>`})}
+ if(s.words.length>=3){const wm=s.words[0][1];
+  L.push({bg:'#2f3cff',fg:'#fff',h:`<div class="k a">Твої слова ${yr}</div><h3 class="a" style="margin-bottom:16px">Те, що ти повторюєш найчастіше</h3><div class="grow ws" style="justify-content:flex-start">${s.words.slice(0,8).map(([w,n],i)=>`<span class="a" style="font-size:${(18+30*Math.sqrt(n/wm)).toFixed(0)}px;color:${i?'#fff':'#d7ff3a'}">${esc(w)}<em>${fmt(n)}</em></span>`).join('')}</div>`})}
+ if(s.med!=null&&s.nRep>=20){
+  L.push({bg:'#f4f4f0',fg:'#121218',h:`<div class="grow"><div class="k a">Швидкість відповіді</div><div class="big a" style="color:#2f3cff;font-size:clamp(46px,16cqw,84px)">${dur(s.med)}</div><h3 class="a">Стільки зазвичай проходить, перш ніж ти відповідаєш.</h3>${s.fast?`<div class="facts a"><div style="background:#2f3cff;color:#fff;grid-column:1/3"><span>Найшвидше ти відповідаєш</span><b style="overflow-wrap:anywhere">${esc(s.fast.name)}</b><span>в середньому за ${dur(s.fast.med)}</span></div></div>`:''}<p class="a">${s.med<60?'Повідомлення ще не встигло долетіти, а ти вже друкуєш.':s.med<600?'Ти на звʼязку, але без фанатизму.':'Ти відповідаєш, коли є що сказати. І це теж стиль.'}</p></div>`})}
+ const ar=arche(s);s.arch=ar;
+ L.push({bg:'#121218',fg:'#fff',h:`<svg viewBox="0 0 300 300" style="position:absolute;left:-30%;top:-14%;width:160%;opacity:.95;pointer-events:none"><defs><radialGradient id="g1"><stop offset="0" stop-color="#ff5a3c"/><stop offset=".55" stop-color="#2f3cff"/><stop offset="1" stop-color="#121218" stop-opacity="0"/></radialGradient></defs><circle cx="150" cy="120" r="120" fill="url(#g1)"/></svg><div class="grow" style="position:relative"><div class="k a">Твій типаж у переписках</div><div class="big a" style="font-size:${ar.t.length>12?'9.4cqw':'11.5cqw'};color:#d7ff3a;letter-spacing:-.03em">${ar.t}</div><p class="a" style="font-size:18px">${esc(ar.d)}</p></div>`});
+ L.push({bg:'#2f3cff',fg:'#fff',fin:1,h:`<div class="k a">Твоя картка</div><h3 class="a" style="margin-bottom:14px">Збережи й покажи друзям</h3><div class="grow" style="gap:16px;justify-content:flex-start"><img id="shareImg" class="a" alt="Картка з підсумками"><div class="fin a"><button class="btn b1" id="save">Зберегти картинку</button><button class="btn b2" id="again">Переглянути ще раз</button><button class="btn b2" id="home">На головну</button></div></div>`});
+ return L;
+}
+const ORB={'#2f3cff':'#7b5cff','#d7ff3a':'#fff36b','#121218':'#2f3cff','#ff5a3c':'#ffb03c','#16133d':'#5b3cff','#c7b6ff':'#ffffff','#ffd23f':'#ff9a3c','#f4f4f0':'#c7d0ff'};
+let L=[],cur=0,t0=0,el=0,paused=false,raf=0;const DUR=7000;
+function openStories(){
+ const s=RES.stats[YEAR];if(!s){toast('Немає даних за цей період');return}
+ L=slides(s,YEAR,RES.me);
+ $('slides').innerHTML=L.map((x,i)=>`<section class="sl" style="background:${x.bg};color:${x.fg}"><div class="sfoot mono"><span>${String(i+1).padStart(2,"0")} / ${String(L.length).padStart(2,"0")}</span><span>wrapped·tg</span></div><i class="orb" style="background:radial-gradient(circle,${ORB[x.bg]||'rgba(255,255,255,.25)'} 0,transparent 65%)"></i>${x.h}</section>`).join('');
+ $('pg').innerHTML=L.map(()=>'<i><b></b></i>').join('');
+ $('st').classList.add('on');document.body.style.overflow='hidden';
+ $('save').onclick=save;$('again').onclick=()=>go(0);$('home').onclick=closeS;
+ card(s).then(u=>{$('shareImg').src=u});
+ last=-1;cur=0;go(0);cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);
+}
+function closeS(){$('st').classList.remove('on');document.body.style.overflow='';cancelAnimationFrame(raf)}
+const G=!!window.gsap&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(G)document.documentElement.classList.add('gs');
+let splits=[],tl=null,wipe=null;
+function animIn(sl,prev,dir){
+ splits.forEach(s=>{try{s.revert()}catch(e){}});splits=[];if(tl)tl.kill();if(wipe)wipe.progress(1);
+ if(prev&&prev!==sl){prev.classList.add('was');const at=dir>0?'88% 55%':'12% 55%';
+  wipe=gsap.fromTo(sl,{clipPath:`circle(0% at ${at})`},{clipPath:`circle(150% at ${at})`,duration:.75,ease:'power3.inOut',onComplete:()=>{prev.classList.remove('was');sl.style.clipPath=''}})}
+ tl=gsap.timeline({delay:prev?.22:.05});
+ sl.querySelectorAll('h3.a, .big.a:not([data-n])').forEach((h,k)=>{const sp=new SplitText(h,{type:'lines,words',mask:'lines',linesClass:'split-mask'});splits.push(sp);tl.from(sp.words,{yPercent:115,duration:.85,ease:'power4.out',stagger:.035},k*.12)});
+ sl.querySelectorAll('.big[data-n]').forEach(b=>tl.from(b,{scale:.55,opacity:0,filter:'blur(14px)',transformOrigin:'0% 80%',duration:1,ease:'expo.out'},0));
+ sl.querySelectorAll('.emo').forEach(b=>tl.from(b,{scale:0,rotation:-35,duration:.9,ease:'back.out(2.2)'},.05));
+ const rest=[...sl.querySelectorAll('.a')].filter(e=>!e.matches('h3,.big,.emo'));
+ if(rest.length)tl.from(rest,{y:12,opacity:0,filter:'blur(4px)',duration:.45,ease:'power2.out',stagger:.1,clearProps:'filter'},.3);
+ sl.querySelectorAll('.er span,.ws span,.facts div').forEach((e,k)=>tl.from(e,{y:20,opacity:0,scale:.9,duration:.5,ease:'back.out(1.8)'},.45+k*.05));
+}
+let last=-1;
+function go(i){
+ if(i<0)i=0;if(i>=L.length){return}
+ const dir=i>=cur?1:-1,prevEl=last>=0?$('slides').children[last]:null;cur=i;last=i;el=0;t0=performance.now();
+ const ss=$('slides').children;[...ss].forEach((x,j)=>x.classList.toggle('on',j===i));
+ const sl=ss[i];$('frame').style.color=L[i].fg;
+ [...$('pg').children].forEach((p,j)=>p.firstChild.style.width=j<i?'100%':'0');
+ if(G)animIn(sl,prevEl&&prevEl!==sl?prevEl:null,dir);
+ sl.querySelectorAll('[data-n]').forEach(n=>count(n,+n.dataset.n));
+ sl.querySelectorAll('[data-h]').forEach(b=>{b.style.height='0';requestAnimationFrame(()=>requestAnimationFrame(()=>b.style.height=b.dataset.h+'%'))});
+ const rd=matchMedia('(prefers-reduced-motion: reduce)').matches;sl.querySelectorAll('.rk .br').forEach(b=>{b.style.transition='none';b.style.transform='scaleX(0)';requestAnimationFrame(()=>requestAnimationFrame(()=>{b.style.transition=rd?'none':'';b.style.transform=''}))});
+}
+function count(n,v){const st=performance.now(),d=1400;const rd=matchMedia('(prefers-reduced-motion: reduce)').matches;const f=t=>{const k=rd?1:Math.min(1,(t-st)/d);n.textContent=fmt(v*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+function tick(t){
+ if(!paused&&!L[cur].fin){el+=t-t0;if(el>=DUR){go(cur+1);}}
+ t0=t;const b=$('pg').children[cur];if(b)b.firstChild.style.width=(L[cur].fin?100:Math.min(100,el/DUR*100))+'%';
+ raf=requestAnimationFrame(tick)}
+let hold=0,downT=0;
+const tapH=dir=>{const f=$(dir);
+ f.addEventListener('pointerdown',()=>{downT=performance.now();hold=setTimeout(()=>paused=true,220)});
+ f.addEventListener('pointerup',()=>{clearTimeout(hold);const long=performance.now()-downT>220;paused=false;if(!long)go(cur+(dir==='tapL'?-1:1))});
+ f.addEventListener('pointerleave',()=>{clearTimeout(hold);paused=false})};
+tapH('tapL');tapH('tapR');
+$('navP').onclick=()=>go(cur-1);$('navN').onclick=()=>go(cur+1);$('close').onclick=closeS;
+document.addEventListener('keydown',e=>{if(!$('st').classList.contains('on'))return;if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();go(cur+1)}else if(e.key==='ArrowLeft')go(cur-1);else if(e.key==='Escape')closeS()});
+
+/* ---------- share card ---------- */
+let cardBlob=null;
+const ecode=ch=>[...ch].map(c=>c.codePointAt(0).toString(16)).join('-');
+window.emjErr=img=>{const st=+(img.dataset.f||0);img.dataset.f=st+1;const c=img.dataset.c;
+ if(st===0)img.src='e/'+c.replace(/-fe0f/g,'')+'.png';else if(st===1&&!c.includes('fe0f'))img.src='e/'+c.split('-')[0]+'-fe0f'+(c.includes('-')?'-'+c.split('-').slice(1).join('-'):'')+'.png';else{const s=document.createElement('span');s.textContent=img.alt;s.className=img.className+' emjt';img.replaceWith(s)}};
+const emi=(ch,cls='')=>`<img class="emj ${cls}" src="e/${ecode(ch)}.png" data-c="${ecode(ch)}" alt="${esc(ch)}" draggable="false" onerror="emjErr(this)">`;
+const loadEmj=ch=>new Promise(res=>{const tries=[ecode(ch),ecode(ch).replace(/-fe0f/g,''),ecode(ch)+'-fe0f'];let k=0;const im=new Image();im.onload=()=>res(im);im.onerror=()=>{k++;if(k<tries.length)im.src='e/'+tries[k]+'.png';else res(null)};im.src='e/'+tries[0]+'.png'});
+async function card(s){
+ try{await Promise.all(['200 80px Unbounded','600 40px Unbounded','800 30px Manrope','600 30px Manrope','500 24px "JetBrains Mono"'].map(f=>document.fonts.load(f)))}catch(e){}
+ const W=1080,H=1920,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+ x.fillStyle='#05050a';x.fillRect(0,0,W,H);
+ const glow=(cx,cy,r,col)=>{const g=x.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,col);g.addColorStop(1,'rgba(5,5,10,0)');x.fillStyle=g;x.fillRect(0,0,W,H)};
+ glow(860,260,820,'rgba(47,60,255,.85)');glow(120,1500,760,'rgba(123,92,255,.55)');glow(980,1780,420,'rgba(215,255,58,.35)');
+ const id=x.getImageData(0,0,W,H),d=id.data;for(let i=0;i<d.length;i+=4){const n=(Math.random()-.5)*14;d[i]+=n;d[i+1]+=n;d[i+2]+=n}x.putImageData(id,0,0);
+ const fit=(t,max,font)=>{let sz=parseInt(font.match(/(\d+)px/)[1]);const fam=font.replace(/\d+px/,'%px');while(sz>18){x.font=fam.replace('%',sz);if(x.measureText(t).width<=max)break;sz-=2}};
+ const mono=(t,X,Y,col)=>{x.fillStyle=col||'rgba(242,240,234,.6)';x.font='500 24px "JetBrains Mono"';x.letterSpacing='3px';x.fillText(t.toUpperCase(),X,Y);x.letterSpacing='0px'};
+ mono('wrapped·tg',80,110,'#d7ff3a');x.textAlign='right';mono(YEAR==='all'?'весь час':YEAR,W-80,110);x.textAlign='left';
+ x.fillStyle='#f2f0ea';x.font='600 46px Unbounded';x.fillText(YEAR==='all'?'Мій Telegram':'Мій '+YEAR+' у Telegram',80,230);
+ x.fillStyle='#f2f0ea';fit(fmt(s.sent),920,'200 230px Unbounded');x.letterSpacing='-10px';x.fillText(fmt(s.sent),68,470);x.letterSpacing='0px';
+ mono('повідомлень надіслано',80,530);
+ x.fillStyle='rgba(255,255,255,.14)';x.fillRect(80,600,W-160,2);
+ let y=680;mono('мої люди',80,y);y+=78;
+ s.people.slice(0,3).forEach((p,i)=>{x.fillStyle=i?'rgba(242,240,234,.5)':'#d7ff3a';x.font='200 56px Unbounded';x.fillText(String(i+1),80,y);x.fillStyle='#f2f0ea';const nm=p.name.length>20?p.name.slice(0,19)+'…':p.name;fit(nm,640,'600 54px Unbounded');x.fillText(nm,160,y);x.textAlign='right';x.fillStyle='rgba(242,240,234,.55)';x.font='500 30px "JetBrains Mono"';x.fillText(fmt(p.tot),W-80,y);x.textAlign='left';y+=84});
+ y+=26;const ph=s.hours.indexOf(Math.max(...s.hours));const em=s.emo[0]?await loadEmj(s.emo[0][0]):null;
+ const box=(bx,by,label,val,bg,fg,img)=>{x.fillStyle=bg;x.beginPath();x.roundRect(bx,by,445,230,40);x.fill();x.fillStyle=fg;x.globalAlpha=.7;x.font='500 22px "JetBrains Mono"';x.letterSpacing='2px';x.fillText(label.toUpperCase(),bx+34,by+56);x.letterSpacing='0px';x.globalAlpha=1;
+  if(img)x.drawImage(img,bx+30,by+84,120,120);else{fit(val,380,'300 84px Unbounded');x.letterSpacing='-3px';x.fillText(val,bx+30,by+180);x.letterSpacing='0px'}};
+ box(80,y,'пікова година',String(ph).padStart(2,'0')+':00','#16133d','#f2f0ea');box(555,y,'емодзі року',em?'':(s.emo[0]?s.emo[0][0]:'—'),'#ffd23f','#121218',em);y+=255;
+ box(80,y,'голосові, хв',fmt((s.vsec+s.rsec)/60),'#ff5a3c','#121218');box(555,y,'днів онлайн',fmt(s.activeDays),'#c7b6ff','#121218');y+=320;
+ mono('мій типаж',80,y);x.fillStyle='#d7ff3a';fit(s.arch.t,920,'300 104px Unbounded');x.letterSpacing='-4px';x.fillText(s.arch.t,76,y+118);x.letterSpacing='0px';
+ mono('пораховано в браузері · без серверів',80,H-80,'rgba(242,240,234,.45)');
+ return new Promise(r=>c.toBlob(b=>{cardBlob=b;r(URL.createObjectURL(b))},'image/png'));
+}
+async function save(){
+ if(!cardBlob)return;const fn='telegram-wrapped-'+YEAR+'.png';
+ if(dl){try{await dl.save({filename:fn,data:cardBlob});toast('Збережено');return}catch(x){if(x?.code==='declined'){toast('Збереження скасовано');return}}}
+ $('mImg').src=$('shareImg').src;$('modal').classList.add('on');
+}
+$('mClose').onclick=()=>$('modal').classList.remove('on');
+/* ---------- Telegram login ---------- */
+const API_ID=31729568,API_HASH='b4b91613a6ac93385cc26e8e6af2cc76';
+const NOW=new Date();let LY=String(NOW.getMonth()===0&&NOW.getDate()<15?NOW.getFullYear()-1:NOW.getFullYear());
+const yrsEl=$('yrs');const drawY=()=>{yrsEl.innerHTML=[NOW.getFullYear()-1,NOW.getFullYear()].map(y=>`<button class="chip${String(y)===LY?' on':''}" data-ly="${y}">${y}</button>`).join('');yrsEl.querySelectorAll('[data-ly]').forEach(b=>b.onclick=()=>{LY=b.dataset.ly;drawY()})};drawY();
+let client=null,waiter=null,busy=false;
+const lstate=st=>{document.querySelectorAll('#login .lp').forEach(p=>p.classList.toggle('on',p.dataset.s===st));$('cancel').hidden=st==='start';const f=document.querySelector(`#login .lp[data-s="${st}"] input`);if(f)setTimeout(()=>f.focus(),50)};
+const lerr=m=>{const e=$('lerr');e.textContent=m||'';e.classList.toggle('on',!!m)};
+const ask=(st,extra)=>new Promise((res,rej)=>{if(!client){rej(new Error('cancel'));return}if(st==='pass')$('hint').textContent=extra?'Підказка: '+extra:'';lstate(st);waiter=res});
+document.querySelectorAll('#login form').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault();const v=f.querySelector('input').value.trim();if(!v||!waiter)return;const w=waiter;waiter=null;lerr('');lstate('wait');$('waitT').textContent='Перевіряю…';w(v)}));
+const ERR={PHONE_CODE_INVALID:'Неправильний код. Спробуй ще раз.',PHONE_CODE_EXPIRED:'Код застарів. Почни вхід заново.',PASSWORD_HASH_INVALID:'Неправильний пароль. Спробуй ще раз.',PHONE_NUMBER_INVALID:'Номер виглядає неправильно. Пиши з кодом країни, наприклад +380…',PHONE_NUMBER_BANNED:'Цей номер заблокований у Telegram.',AUTH_TOKEN_EXPIRED:'QR-код застарів, оновлюю…'};
+const nice=e=>{const m=String(e&&(e.errorMessage||e.message)||e);for(const k in ERR)if(m.includes(k))return ERR[k];if(/FLOOD_WAIT_(\d+)/.test(m))return 'Telegram просить зачекати '+RegExp.$1+' с. Спробуй трохи пізніше.';return 'Помилка: '+m};
+async function bye(){const c=client;client=null;if(!c)return;const to=ms=>new Promise(r=>setTimeout(r,ms));try{await Promise.race([c.invoke(new GJ.Api.auth.LogOut()),to(6000)])}catch(e){}try{await Promise.race([c.destroy(),to(3000)])}catch(e){}}
+$('cancel').onclick=()=>{waiter=null;busy=false;bye();lerr('');lstate('start');$('prog').classList.remove('on')};
+async function tgLogin(mode){
+ if(busy)return;if(!window.GJ){lerr('Не вдалося завантажити клієнт Telegram. Онови сторінку.');return}
+ busy=true;lerr('');$('err').classList.remove('on');$('ready').classList.remove('on');lstate('wait');$('waitT').textContent='Підключаюсь до Telegram…';
+ try{
+  client=new GJ.TelegramClient(new GJ.StringSession(''),API_ID,API_HASH,{connectionRetries:3,useWSS:true,deviceModel:'Telegram Wrapped',systemVersion:'Web',appVersion:'1.0',langCode:'uk',systemLangCode:'uk',floodSleepThreshold:120});
+  try{client.setLogLevel('error')}catch(e){}
+  await client.connect();
+  if(mode==='qr'){lstate('qr');
+   await client.signInUserWithQrCode({apiId:API_ID,apiHash:API_HASH},{
+    qrCode:async c=>{if(!client)throw new Error('cancel');const t=c.token.toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');const q=GJ.qrcode(0,'M');q.addData('tg://login?token='+t);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});lstate('qr')},
+    password:async hint=>ask('pass',hint),
+    onError:async e=>{lerr(nice(e));return /PASSWORD_HASH_INVALID/.test(String(e&&e.errorMessage||e))?false:true}})}
+  else await client.start({phoneNumber:()=>ask('phone'),phoneCode:()=>ask('code'),password:hint=>ask('pass',hint),onError:async e=>{lerr(nice(e));return !/INVALID/.test(String(e&&e.errorMessage||e))}});
+  if(!client)return;
+  await harvest();
+ }catch(e){if(client){lerr(nice(e));lstate('start')}await bye()}finally{busy=false}
+}
+$('qrBtn').onclick=()=>tgLogin('qr');$('phBtn').onclick=()=>tgLogin('phone');
+$('qrToPh').onclick=()=>{waiter=null;bye();busy=false;tgLogin('phone')};
+const p2=n=>String(n).padStart(2,'0');
+function conv(m,me,peerUser){const d=new Date(m.date*1000);
+ const fid=m.out?me:(m.fromId&&m.fromId.userId?m.fromId.userId.toString():peerUser||'0');
+ const o={type:'message',date:`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`,date_unixtime:String(m.date),from_id:'user'+fid,text:m.message||''};
+ const md=m.media;if(md){if(md.className==='MessageMediaPhoto')o.photo='1';const at=md.document&&md.document.attributes||[];
+  for(const a of at){if(a.className==='DocumentAttributeAudio'&&a.voice){o.media_type='voice_message';o.duration_seconds=a.duration|0}else if(a.className==='DocumentAttributeVideo'&&a.roundMessage){o.media_type='video_message';o.duration_seconds=Math.round(a.duration||0)}else if(a.className==='DocumentAttributeSticker'){o.media_type='sticker';o.sticker_emoji=a.alt}}}
+ return o}
+let stopNow=false;
+async function hist(d,me,start,end,onN){const out=[];let offsetId=0;const peerUser=d.isUser&&d.entity?d.entity.id.toString():null;const Z=GJ.bigInt(0);
+ for(;;){if(!client||stopNow)break;
+  const r=await client.invoke(new GJ.Api.messages.GetHistory({peer:d.inputEntity,offsetId,offsetDate:offsetId?0:end,addOffset:0,limit:100,maxId:0,minId:0,hash:Z}));
+  const ms=r.messages||[];if(!ms.length){onN(0,start,true);break}let done=false;
+  for(const m of ms){if(m.date<start){done=true;break}if(m.className==='Message')out.push(conv(m,me,peerUser))}
+  onN(ms.length,ms[ms.length-1].date,done||ms.length<100);offsetId=ms[ms.length-1].id;if(done||ms.length<100)break}
+ out.reverse();return out}
+async function harvest(){
+ lstate('wait');$('waitT').textContent='Увійшов. Дивлюсь список чатів…';stopNow=false;
+ const me=await client.getMe();const myId=me.id.toString();
+ const y=+LY,start=new Date(y,0,1)/1000,end=new Date(y+1,0,1)/1000;
+ const dialogs=await client.getDialogs({limit:500});const groups=$('grp').checked;
+ const ok=d=>d.date>=start&&((d.isUser&&d.entity&&!d.entity.bot&&!d.entity.self&&!d.entity.deleted)||(groups&&d.isGroup));
+ const ds=dialogs.filter(ok);const list=[...ds.filter(d=>d.isUser).slice(0,150),...ds.filter(d=>d.isGroup).slice(0,25)];
+ if(!list.length){lerr('За '+y+' рік не знайшлося особистих переписок.');await bye();lstate('start');return}
+ $('waitT').innerHTML='<span class="live"><b id="liveN">0</b><span>повідомлень за '+y+' прочитано · <span id="liveP">0%</span></span><small id="liveS">Підключаю чати…</small><span class="now" id="liveC">Починаю</span></span><button class="lnk" id="stopNow" style="margin-top:10px">Досить, показати, що вже є</button>';$('prog').classList.add('on');$('progT').style.display='none';
+ $('stopNow').onclick=()=>{stopNow=true;$('stopNow').hidden=true;const ls=$('liveS');if(ls)ls.textContent='Зупиняю й рахую те, що встиг…'};
+ if(!client)return;const chats=new Array(list.length);let n=0,doneC=0,next=0;const t0=performance.now();
+ let curName='';const span=end-start;const st=list.map(()=>({f:0,est:0,fin:false,on:false}));
+ const target=()=>{const known=st.filter(c=>c.on&&c.est>0);const avg=known.length?known.reduce((a,c)=>a+c.est,0)/known.length:400;let F=0,E=0;for(const c of st){F+=c.f;E+=c.fin?c.f:c.on?Math.max(c.est,c.f):avg}return E?F/E:0};
+ let shown=0,tgt=0,live=true;const bar=$('progB');bar.style.transition='none';
+ const loop=()=>{if(!live||!client)return;tgt=Math.max(tgt,Math.min(.985,target()));shown+=Math.max(0,(tgt-shown)*.05)+.0003*Math.pow(1-shown,3);shown=Math.min(shown,.99);bar.style.width=(shown*100).toFixed(2)+'%';const pc=$('liveP');if(pc)pc.textContent=Math.floor(shown*100)+'%';requestAnimationFrame(loop)};requestAnimationFrame(loop);
+ const upd=()=>{const sec=(performance.now()-t0)/1000,a=$('liveN'),b=$('liveS'),c=$('liveC');if(a)a.textContent=fmt(n);if(b&&!stopNow)b.textContent=`${doneC} з ${list.length} чатів · ${fmt(n/Math.max(sec,1))} повідомлень/с`;if(c&&curName)c.textContent=curName};
+ const worker=async()=>{while(next<list.length&&client&&!stopNow){const i=next++;const d=list[i];curName=d.title||d.name||'';
+  const c=st[i];c.on=true;try{const msgs=await hist(d,myId,start,end,(k,oldest,fin)=>{n+=k;c.f+=k;const cov=Math.max(1,end-Math.max(oldest,start));c.est=fin?c.f:Math.round(c.f*span/cov);if(fin)c.fin=true;upd()});chats[i]={name:d.title||d.name||'Без імені',type:d.isUser?'personal_chat':'private_group',id:d.id.toString(),messages:msgs}}
+  catch(e){console.warn('skip chat',e)}c.fin=true;c.est=c.f;doneC++;upd()}};
+ upd();await Promise.all(Array.from({length:30},worker));
+ if(!client)return;
+ live=false;bar.style.transition='';$('progT').style.display='';prog('Виходжу з акаунта…',1);await bye();lstate('start');
+ run({data:{personal_information:{user_id:myId,first_name:me.firstName||''},chats:{list:chats.filter(Boolean)}}});
+}
+window.addEventListener('beforeunload',()=>{if(client)try{client.invoke(new GJ.Api.auth.LogOut())}catch(e){}});
+lstate('start');
+/* ---------- shader background (fbm ribbons, follows cursor) ---------- */
+(()=>{const cv=$('bg');const gl=cv.getContext('webgl',{antialias:false,alpha:false,powerPreference:'high-performance'});if(!gl){cv.classList.add('nogl');return}
+ const fs=`precision highp float;uniform vec2 uRes;uniform float uTime;uniform vec2 uMouse;uniform float uScroll;
+ float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+ float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}
+ float fbm(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){v+=a*noise(p);p=m*p;a*=.5;}return v;}
+ void main(){vec2 uv=(gl_FragCoord.xy-.5*uRes)/uRes.y;vec2 m=(uMouse-.5*uRes)/uRes.y;float d=length(uv-m);uv-=(uv-m)*.35*exp(-d*3.5);
+ float t=uTime*.05;vec2 q=vec2(fbm(uv*1.3+t),fbm(uv*1.3+vec2(5.2,1.3)-t));
+ vec2 r=vec2(fbm(uv*1.5+4.*q+vec2(1.7,9.2)+t*1.4+uScroll*.3),fbm(uv*1.5+4.*q+vec2(8.3,2.8)-t));float f=fbm(uv*1.1+4.*r);
+ vec3 a=vec3(.18,.24,1.),b=vec3(.48,.36,1.),c=vec3(.84,1.,.23);
+ vec3 col=mix(a,b,smoothstep(.3,.8,length(q)));col=mix(col,c,smoothstep(.72,.95,f)*.55);
+ float ribbon=smoothstep(.42,.95,f+.22*exp(-d*2.5));col=mix(vec3(.02,.02,.04),col*1.1,ribbon);col+=pow(ribbon,6.)*.3;
+ col*=1.-.55*length(uv*.75);col+=(hash(gl_FragCoord.xy+fract(uTime*7.))-.5)*.04;gl_FragColor=vec4(col,1.);}`;
+ const sh=(ty,src)=>{const s=gl.createShader(ty);gl.shaderSource(s,src);gl.compileShader(s);return s};
+ const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);
+ if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){cv.classList.add('nogl');return}gl.useProgram(pr);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+ const U=n=>gl.getUniformLocation(pr,n),uR=U('uRes'),uT=U('uTime'),uM=U('uMouse'),uS=U('uScroll');
+ const sc=Math.min(devicePixelRatio||1,1.5)*.5;const size=()=>{cv.width=innerWidth*sc|0;cv.height=innerHeight*sc|0;gl.viewport(0,0,cv.width,cv.height)};size();addEventListener('resize',size);
+ const mo={x:innerWidth*.62,y:innerHeight*.45},sm={...mo};addEventListener('pointermove',e=>{mo.x=e.clientX;mo.y=e.clientY});
+ const RD=matchMedia('(prefers-reduced-motion: reduce)').matches;const t0=performance.now();
+ const tick=()=>{if(document.hidden||$('st').classList.contains('on'))return;sm.x+=(mo.x-sm.x)*.06;sm.y+=(mo.y-sm.y)*.06;gl.uniform2f(uR,cv.width,cv.height);gl.uniform1f(uT,RD?20:(performance.now()-t0)/1000+10);gl.uniform2f(uM,sm.x*sc,(innerHeight-sm.y)*sc);gl.uniform1f(uS,scrollY/innerHeight);gl.drawArrays(gl.TRIANGLES,0,3)};
+ if(window.gsap)gsap.ticker.add(tick);else tick()})();
+/* ---------- phone stories ---------- */
+(()=>{const ms=[...document.querySelectorAll('#phone .ms')],bars=[...document.querySelectorAll('#phone .mpg i')];
+ const fake=[2,1,.6,.4,.3,.3,.5,.9,1.3,1.6,1.7,1.8,2,1.9,1.8,1.7,1.9,2.2,2.5,2.8,3.1,3.5,3.8,3.2];
+ $('mclk').innerHTML=clock(fake);const hc=$('hclk');if(hc)hc.innerHTML=clock(fake);
+ const RD=matchMedia('(prefers-reduced-motion: reduce)').matches;if(RD){bars[0].style.setProperty('--p',1);return}
+ let i=0,t0=performance.now();const D=2600;
+ const f=t=>{let k=(t-t0)/D;if(k>=1){t0=t;k=0;ms[i].classList.remove('on');i=(i+1)%ms.length;ms[i].classList.add('on');}
+  bars.forEach((b,j)=>b.style.setProperty('--p',j<i?1:j===i?k:0));requestAnimationFrame(f)};requestAnimationFrame(f)})();
+/* ---------- ticker, nav ---------- */
+{const W=['Скільки ти написав','Людина року','О котрій ти не спиш','Емодзі року','Голосові в хвилинах','Найдовший стрік','Швидкість відповіді','Твій типаж'];
+ $('tr').innerHTML=[...W,...W].map(w=>`<span>${w}</span>`).join('');
+ const nc=$('navClock');const ct=()=>{const d=new Date();nc.textContent='Київ '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};ct();setInterval(ct,15000);
+ $('navDemo').onclick=()=>$('demoBtn').click()}
+/* ---------- smooth scroll, cursor, magnet ---------- */
+let lenis=null;
+if(G&&window.Lenis){lenis=new Lenis({lerp:.1,wheelMultiplier:1});lenis.on('scroll',ScrollTrigger.update);gsap.ticker.add(t=>lenis.raf(t*1000));gsap.ticker.lagSmoothing(0);
+ new MutationObserver(()=>{$('st').classList.contains('on')?lenis.stop():lenis.start()}).observe($('st'),{attributes:true,attributeFilter:['class']})}
+if(G&&matchMedia('(hover:hover) and (pointer:fine)').matches){document.documentElement.classList.add('has-cursor');
+ const dx=gsap.quickTo('#cDot','x',{duration:.08}),dy=gsap.quickTo('#cDot','y',{duration:.08}),rx=gsap.quickTo('#cRing','x',{duration:.35,ease:'power3'}),ry=gsap.quickTo('#cRing','y',{duration:.35,ease:'power3'});
+ addEventListener('pointermove',e=>{dx(e.clientX);dy(e.clientY);rx(e.clientX);ry(e.clientY)});
+ document.addEventListener('pointerover',e=>{$('cRing').classList.toggle('big',!!e.target.closest('a,button,label,.chip,input'))});
+ document.querySelectorAll('.btn.b1,.nav-b').forEach(b=>{const qx=gsap.quickTo(b,'x',{duration:.4,ease:'power3'}),qy=gsap.quickTo(b,'y',{duration:.4,ease:'power3'});
+  b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect();qx((e.clientX-r.left-r.width/2)*.3);qy((e.clientY-r.top-r.height/2)*.4)});b.addEventListener('pointerleave',()=>{qx(0);qy(0)})})}
+/* ---------- phone parallax ---------- */
+if(matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches){const fi=$('fanin');addEventListener('pointermove',e=>{const x=e.clientX/innerWidth-.5,y=e.clientY/innerHeight-.5;fi.style.setProperty('--ry',(x*16).toFixed(2)+'deg');fi.style.setProperty('--rx',(-y*10).toFixed(2)+'deg')})}
+/* ---------- horizontal stories strip ---------- */
+if(G){const mm=gsap.matchMedia();mm.add('(min-width:761px)',()=>{const tr=$('hsTrack');const dist=()=>tr.scrollWidth-innerWidth;
+ gsap.to(tr,{x:()=>-dist(),ease:'none',scrollTrigger:{trigger:'#hs',start:'top top',end:()=>'+='+dist(),pin:true,scrub:1,invalidateOnRefresh:true}});
+ gsap.utils.toArray('.hc').forEach((c,k)=>gsap.from(c,{rotate:k%2?4:-4,y:40,scrollTrigger:{trigger:'#hs',start:'top 80%',end:'top top',scrub:1}}))});
+ gsap.from('.hs-head > *',{y:30,opacity:0,stagger:.1,duration:.8,ease:'power3.out',scrollTrigger:{trigger:'#hs',start:'top 75%'}});
+ gsap.from('.steps li',{y:40,opacity:0,stagger:.1,duration:.8,ease:'power3.out',scrollTrigger:{trigger:'.steps',start:'top 85%'}})}
+/* ---------- loader + hero intro ---------- */
+const PH=['Скільки ти написав','З ким говорив найбільше','О котрій ти не спиш','Яке емодзі твоє','Хто пише першим','Скільки хвилин голосових'];
+function heroLetters(){const h=$('h1');const sp=new SplitText(h,{type:'words,chars',charsClass:'ch'});const ch=sp.chars;let rects=[];
+ const measure=()=>{rects=ch.map(c=>{const r=c.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2+scrollY}})};
+ const set=ch.map(c=>w=>{c.style.fontVariationSettings=`"wght" ${w|0}`});const cur=ch.map(()=>300);let mx=-1e4,my=-1e4,run=false;
+ addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY+scrollY;if(!run){run=true;requestAnimationFrame(loop)}});addEventListener('resize',measure);addEventListener('scroll',()=>{},{passive:true});
+ const loop=()=>{let moving=false;ch.forEach((c,i)=>{const r=rects[i];if(!r)return;const d=Math.hypot(mx-r.x,my-r.y);const tw=300+600*Math.max(0,1-d/260);cur[i]+=(tw-cur[i])*.18;if(Math.abs(tw-cur[i])>.5)moving=true;set[i](cur[i])});if(moving)requestAnimationFrame(loop);else run=false};
+ measure();setTimeout(measure,600);return ch}
+function heroIntro(){
+ if(!G){return}
+ const ch=heroLetters();
+ const tl=gsap.timeline();
+ tl.from(ch,{yPercent:110,opacity:0,rotate:6,duration:1.1,ease:'expo.out',stagger:.025})
+  .from('.h-eye,.scr-line,.hero .lead,.login,.lock',{y:24,opacity:0,filter:'blur(6px)',duration:.8,ease:'power3.out',stagger:.08,clearProps:'filter'},.35)
+  .from('#fan',{y:200,opacity:0,rotate:8,duration:1.4,ease:'expo.out'},.15)
+  .from('.pill',{scale:.25,opacity:0,duration:.5,ease:'power2.out',stagger:.12},.9)
+  .from('.nav > *',{y:-20,opacity:0,stagger:.06,duration:.6,ease:'power3.out'},.2);
+ let pi=0;setInterval(()=>{pi=(pi+1)%PH.length;gsap.to('#scr',{duration:1,scrambleText:{text:PH[pi],chars:'абвгдеєжзиіїйклмнопрстуфхцчшщюя',speed:.6}})},2800)}
+(()=>{const L=$('loader');if(!G){L.remove();return}
+ $('ldY').textContent=String(new Date().getFullYear()).slice(2);
+ document.fonts.ready.then(()=>{gsap.timeline()
+  .from('.ld-mono span',{yPercent:110,duration:.35,ease:'expo.out',stagger:.06})
+  .from('.ld-dot',{scale:0,duration:.25,ease:'back.out(3)'},'-=.2')
+  .to('.ld-line',{scaleX:1,duration:.25,ease:'expo.inOut'},'-=.05')
+  .to(L,{clipPath:'inset(50% 0 50% 0)',duration:.45,ease:'expo.inOut',onComplete:()=>L.remove()},'-=.1')
+  .add(heroIntro,'-=.35')})})();
+}
+</script>
+</body>
+</html>
